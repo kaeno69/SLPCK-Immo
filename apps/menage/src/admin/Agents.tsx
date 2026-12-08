@@ -19,7 +19,7 @@ export function ShareLink({ link, phone, email, message, subject }: { link: stri
         <Button size="sm" icon="copy" onClick={() => copy(link, toast)}>Copier</Button>
         {wa.length > 6 && <a className="btn sm" href={`https://wa.me/${wa}?text=${msg}`} target="_blank" rel="noopener"><Icon name="message" />WhatsApp</a>}
         {phone && <a className="btn sm" href={`sms:${phone}?&body=${msg}`}>SMS</a>}
-        {email && <a className="btn sm" href={`mailto:${email}?subject=${encodeURIComponent(subject ?? "Ton accès My Laeti")}&body=${msg}`}><Icon name="mail" />E-mail</a>}
+        {email && <a className="btn sm" href={`mailto:${email}?subject=${encodeURIComponent(subject ?? "Ton accès SLPCK CORP")}&body=${msg}`}><Icon name="mail" />E-mail</a>}
       </div>
     </>
   );
@@ -46,7 +46,7 @@ export function Agents() {
               <Button size="sm" icon="edit" onClick={() => nav.push({ type: "agent", id: c.id })}>Modifier</Button>
             </div>
             <div className="field" style={{ marginTop: 14 }}><span>Son lien personnel</span>
-              <ShareLink link={link} phone={c.phone} message={`Bonjour ${firstName(c.name)}, voici ton accès à My Laeti : ${link}\nOuvre-le sur ton téléphone, ajoute-le à l'écran d'accueil, puis active les notifications dans Profil.`} />
+              <ShareLink link={link} phone={c.phone} message={`Bonjour ${firstName(c.name)}, voici ton accès à SLPCK CORP : ${link}\nOuvre-le sur ton téléphone, ajoute-le à l'écran d'accueil, puis active les notifications dans Profil.`} />
               <Button size="sm" variant="ghost" icon="sync" style={{ marginTop: 6 }} onClick={async () => {
                 if (!confirm("Créer un nouveau lien ? L'ancien cessera de fonctionner.")) return;
                 await api.call("cleaner_new_link", { id: c.id }); invalidate(); toast("Nouveau lien créé");

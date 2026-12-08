@@ -1,4 +1,4 @@
-// Composants d'interface partagés par toutes les applis My Laeti.
+// Composants d'interface partagés par toutes les applis SLPCK CORP.
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { ICONS, type IconName } from "./icons";
 import type { Mission, MissionStatus } from "@laeti/core";

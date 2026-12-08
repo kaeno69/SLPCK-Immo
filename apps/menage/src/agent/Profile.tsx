@@ -24,7 +24,7 @@ export function Profile() {
         <div className="grow"><div className="t-title">{me.name}</div><div className="t-sub">{me.account.name}</div></div>
       </section>
       <div className="stack"><SettingsCards /></div>
-      <p className="t-muted" style={{ textAlign: "center", marginTop: 20 }}>My Laeti · version {APP_VERSION}</p>
+      <p className="t-muted" style={{ textAlign: "center", marginTop: 20 }}>SLPCK CORP · version {APP_VERSION}</p>
     </div>
   );
 }

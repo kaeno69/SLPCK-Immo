@@ -39,7 +39,7 @@ export function SettingsCards() {
       <ol style={{ margin: 0, paddingLeft: 22, display: "grid", gap: 8 }}>
         <li>Touche <b>Partager</b> <Icon name="share" size={18} /> en bas de Safari.</li>
         <li>Choisis <b>Sur l'écran d'accueil</b>, puis <b>Ajouter</b>.</li>
-        <li>Ouvre <b>My Laeti</b> depuis la nouvelle icône.</li>
+        <li>Ouvre <b>SLPCK CORP</b> depuis la nouvelle icône.</li>
         <li>Va dans <b>{tabName}</b> et touche <b>Activer les notifications</b>.</li>
       </ol>
       <p className="t-muted" style={{ margin: 0 }}>Ton lien personnel est gardé : tu arriveras directement sur ton compte.</p>
@@ -47,7 +47,7 @@ export function SettingsCards() {
   ));
   const unblock = () => open("Notifications bloquées", (
     <p style={{ margin: 0 }}>{isIOS
-      ? <>Ouvre Réglages › <b>Notifications</b> › <b>My Laeti</b> et active <b>Autoriser les notifications</b>.</>
+      ? <>Ouvre Réglages › <b>Notifications</b> › <b>SLPCK CORP</b> et active <b>Autoriser les notifications</b>.</>
       : <>Dans Chrome, touche le cadenas à gauche de l'adresse › <b>Autorisations</b> › <b>Notifications</b> › Autoriser.</>} Reviens ensuite ici et touche Activer.</p>
   ));
 
@@ -109,7 +109,7 @@ export function PushNudge() {
   if (st !== "off" && st !== "install") return null;
   return (
     <button type="button" className="notice" style={{ marginBottom: 14 }} onClick={() => nav.setTab(me.role === "admin" ? "settings" : "profile")}>
-      <Icon name="bell" /><span className="grow">{st === "install" ? "Ajoute My Laeti à l'écran d'accueil pour recevoir les notifications." : "Active les notifications pour être prévenu·e des nouveaux ménages."}</span><Icon name="chevron" />
+      <Icon name="bell" /><span className="grow">{st === "install" ? "Ajoute SLPCK CORP à l'écran d'accueil pour recevoir les notifications." : "Active les notifications pour être prévenu·e des nouveaux ménages."}</span><Icon name="chevron" />
     </button>
   );
 }

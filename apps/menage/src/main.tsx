@@ -51,7 +51,7 @@ function Welcome({ me, onGo }: { me: Whoami; onGo: () => void }) {
     <div className="welcome">
       <div className="welcome-in">
         <div className="welcome-tag" aria-hidden="true"><span /></div>
-        <h1 className="welcome-name">My Laeti</h1>
+        <h1 className="welcome-name">SLPCK CORP</h1>
         <p className="welcome-line">{admin ? "Ménages, logements et agents, au même endroit." : "Tes ménages du jour, pièce par pièce."}</p>
         <p className="welcome-hi">Bonjour {firstName(me.name)}</p>
         <Button size="lg" block className="welcome-go" onClick={onGo}>{admin ? "Ouvrir le planning" : "Voir mes missions"}</Button>

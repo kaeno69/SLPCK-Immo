@@ -33,7 +33,7 @@ export function AdminApp() {
     <div className="has-side">
       <main>{screen}</main>
       <TabBar current={nav.tab} onSelect={nav.setTab}
-        brand={<div className="brand">My Laeti<small>{me.account.name}</small></div>}
+        brand={<div className="brand">SLPCK CORP<small>{me.account.name}</small></div>}
         tabs={[
           { key: "planning", label: "Planning", icon: "cal", badge: toValidate },
           { key: "reports", label: "Signalements", short: "Alertes", icon: "alert", badge: newReports },

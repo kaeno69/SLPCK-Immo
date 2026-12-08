@@ -91,13 +91,13 @@ export async function disablePush(api: Api) {
 export type ThemeMode = "auto" | "light" | "dark";
 const THEME_KEY = "laeti_theme";
 export function themeMode(): ThemeMode {
-  try { return (localStorage.getItem(THEME_KEY) as ThemeMode) || "auto"; } catch { return "auto"; }
+  try { return (localStorage.getItem(THEME_KEY) as ThemeMode) || "dark"; } catch { return "dark"; }
 }
 export function applyTheme(mode = themeMode()) {
   const dark = mode === "dark" || (mode === "auto" && matchMedia("(prefers-color-scheme: dark)").matches);
   document.documentElement.dataset.theme = dark ? "dark" : "light";
   const meta = document.querySelector<HTMLMetaElement>("meta[name=theme-color]");
-  if (meta) meta.content = dark ? "#121816" : "#F2F4F1";
+  if (meta) meta.content = dark ? "#090813" : "#F6F5FB";
 }
 export function setTheme(mode: ThemeMode) {
   try { localStorage.setItem(THEME_KEY, mode); } catch { /* */ }

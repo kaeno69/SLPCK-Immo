@@ -1,4 +1,4 @@
-// Modèle de données partagé par toutes les applis My Laeti.
+// Modèle de données partagé par toutes les applis SLPCK CORP.
 
 export type Role = "admin" | "cleaner";
 export type MissionStatus = "a_faire" | "en_cours" | "terminee" | "validee" | "annulee";

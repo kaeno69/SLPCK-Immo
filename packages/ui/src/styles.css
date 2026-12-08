@@ -1,34 +1,36 @@
 /* ===================================================================
-   My Laeti · design system partagé
-   Typo : Bricolage Grotesque (titres) + Atkinson Hyperlegible (texte,
-   pensée pour la lecture rapide sur le terrain).
+   SLPCK CORP · design system partagé
    Élément signature : la « carte porte-clés » des missions.
    =================================================================== */
 
+/* Palette de marque : Lavender Echo #8970EC · Noir Violet #090813 · White #FFFFFF
+   Police unique : Work Sans (400 Regular, 500 Medium, 600 Semibold, 700 Bold)
+   Échelle typographique : 12 · 14 · 16 · 18 · 20 · 24 · 28 · 32 */
 :root {
-  --paper: #F2F4F1; --surface: #FFFFFF; --sunk: #E8ECE9;
-  --ink: #16211D; --ink-2: #55615C; --ink-3: #87918C; --line: #DCE2DE;
-  --brand: #1D5A48; --brand-ink: #FFFFFF; --brand-soft: #D6EDE2; --brand-text: #1D5A48;
-  --amber: #9A5B06; --amber-soft: #FBEACB;
-  --blue: #2B5F96; --blue-soft: #E1EBF7;
-  --ok: #2F6B2A; --ok-soft: #E1EFD9;
-  --danger: #B23A30; --danger-soft: #F8E0DC;
-  --shadow: 0 1px 0 rgba(22, 33, 29, .04), 0 8px 24px -12px rgba(22, 33, 29, .18);
-  --r-sheet: 22px; --r-card: 14px; --r-ctl: 10px;
-  --f-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
-  --f-text: "Atkinson Hyperlegible", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --lavender: #8970EC; --noir: #090813; --white: #FFFFFF;
+  --paper: #F6F5FB; --surface: #FFFFFF; --sunk: #EEECF6;
+  --ink: #090813; --ink-2: #56526B; --ink-3: #8A86A0; --line: #E2DFEE;
+  --brand: #8970EC; --brand-ink: #FFFFFF; --brand-soft: #EEEAFD; --brand-text: #6549D6;
+  --amber: #9A5B06; --amber-soft: #FBEBD2;
+  --blue: #2F63B8; --blue-soft: #E3ECFA;
+  --ok: #1F7A4A; --ok-soft: #DFF3E7;
+  --danger: #D7263D; --danger-soft: #FCE4E7;
+  --shadow: 0 1px 0 rgba(9, 8, 19, .04), 0 10px 28px -14px rgba(9, 8, 19, .22);
+  --r-sheet: 28px; --r-card: 20px; --r-ctl: 14px;
+  --f-display: "Work Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-text: "Work Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --tabbar-h: 64px;
   color-scheme: light;
 }
 [data-theme="dark"] {
-  --paper: #121816; --surface: #1B2320; --sunk: #232D29;
-  --ink: #E6EEEA; --ink-2: #A5B1AB; --ink-3: #6F7B75; --line: #2C3733;
-  --brand: #7ED0AE; --brand-ink: #0D2A20; --brand-soft: #1E3A30; --brand-text: #8FDCBB;
-  --amber: #F2BE6A; --amber-soft: #3A2A0F;
-  --blue: #8CB9EA; --blue-soft: #16283E;
-  --ok: #9CCB7A; --ok-soft: #1D2E15;
-  --danger: #F19A90; --danger-soft: #3B1714;
-  --shadow: 0 1px 0 rgba(0, 0, 0, .3), 0 10px 26px -14px rgba(0, 0, 0, .7);
+  --paper: #090813; --surface: #13111F; --sunk: #1C1A2B;
+  --ink: #FFFFFF; --ink-2: #B7B3CC; --ink-3: #7C7896; --line: #2A2740;
+  --brand: #8970EC; --brand-ink: #FFFFFF; --brand-soft: #211C3C; --brand-text: #A995F4;
+  --amber: #F3BC62; --amber-soft: #2F2410;
+  --blue: #86B4F2; --blue-soft: #15223A;
+  --ok: #7FD6A4; --ok-soft: #12291D;
+  --danger: #FF5A6E; --danger-soft: #36121A;
+  --shadow: 0 1px 0 rgba(0, 0, 0, .4), 0 12px 30px -16px rgba(0, 0, 0, .9);
   color-scheme: dark;
 }
 
@@ -39,17 +41,17 @@ button, input, select, textarea { font: inherit; color: inherit; }
 a { color: var(--brand-text); }
 :focus-visible { outline: 2.5px solid var(--brand); outline-offset: 2px; border-radius: 6px; }
 img { max-width: 100%; }
-h1, h2, h3 { font-family: var(--f-display); font-weight: 650; letter-spacing: -.01em; margin: 0; line-height: 1.15; }
+h1, h2, h3 { font-family: var(--f-display); font-weight: 600; letter-spacing: -.01em; margin: 0; line-height: 1.15; }
 
 /* -------------------------------------------------------- texte */
-.t-display { font-family: var(--f-display); font-size: 34px; font-weight: 700; letter-spacing: -.025em; line-height: 1.02; }
-.t-title { font-family: var(--f-display); font-size: 22px; font-weight: 650; }
-.t-h { font-family: var(--f-display); font-size: 17px; font-weight: 650; }
-.t-sub { color: var(--ink-2); font-size: 15px; }
+.t-display { font-family: var(--f-display); font-size: 32px; font-weight: 600; letter-spacing: -.02em; line-height: 1.02; }
+.t-title { font-family: var(--f-display); font-size: 24px; font-weight: 600; }
+.t-h { font-family: var(--f-display); font-size: 18px; font-weight: 600; }
+.t-sub { color: var(--ink-2); font-size: 16px; }
 .t-muted { color: var(--ink-3); font-size: 14px; }
 .t-small { font-size: 13px; }
 .t-num { font-variant-numeric: tabular-nums; }
-.section-title { font-family: var(--f-display); font-size: 15px; font-weight: 650; color: var(--ink-2); margin: 26px 2px 10px; }
+.section-title { font-family: var(--f-display); font-size: 16px; font-weight: 600; color: var(--ink-2); margin: 26px 2px 10px; }
 .pre { white-space: pre-wrap; }
 
 /* -------------------------------------------------------- mise en page */
@@ -65,7 +67,7 @@ h1, h2, h3 { font-family: var(--f-display); font-weight: 650; letter-spacing: -.
 .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .topbar { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-bottom: 14px; }
-.topbar h1 { font-size: 24px; flex: 1; min-width: 0; }
+.topbar h1 { font-size: 28px; flex: 1; min-width: 0; }
 
 /* -------------------------------------------------------- surfaces */
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); padding: 16px; }
@@ -81,17 +83,18 @@ h1, h2, h3 { font-family: var(--f-display); font-weight: 650; letter-spacing: -.
 /* -------------------------------------------------------- boutons */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 10px 16px;
   border-radius: var(--r-ctl); border: 1px solid var(--line); background: var(--surface); color: var(--ink);
-  font-weight: 700; font-size: 15px; cursor: pointer; text-decoration: none; white-space: nowrap; }
+  font-weight: 600; font-size: 16px; cursor: pointer; text-decoration: none; white-space: nowrap; }
 .btn:active { transform: translateY(1px); }
 .btn:disabled { opacity: .55; cursor: default; }
 .btn svg { width: 19px; height: 19px; flex: none; }
 .btn.primary { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); }
+.btn.primary:hover { background: #7A60E2; border-color: #7A60E2; }
 .btn.soft { background: var(--brand-soft); border-color: transparent; color: var(--brand-text); }
 .btn.ghost { background: none; border-color: transparent; color: var(--brand-text); padding-inline: 8px; }
 .btn.danger { color: var(--danger); }
 .btn.danger.fill { background: var(--danger); border-color: var(--danger); color: #fff; }
 .btn.sm { min-height: 36px; padding: 6px 12px; font-size: 14px; }
-.btn.lg { min-height: 56px; font-size: 17px; border-radius: 14px; }
+.btn.lg { min-height: 56px; font-size: 18px; border-radius: 16px; }
 .btn.block { display: flex; width: 100%; }
 .icon-btn { width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border-radius: 12px;
   border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); cursor: pointer; flex: none; position: relative; }
@@ -121,13 +124,13 @@ h1, h2, h3 { font-family: var(--f-display); font-weight: 650; letter-spacing: -.
   justify-content: flex-end; padding: 32px 4px 14px; border-right: 2px dashed color-mix(in srgb, var(--brand-ink) 35%, transparent); }
 .keytag-stub::before { content: ""; position: absolute; top: 13px; left: 50%; width: 15px; height: 15px; margin-left: -7.5px; border-radius: 50%;
   background: var(--paper); box-shadow: inset 0 1px 2px rgba(0,0,0,.25); }
-.keytag-time { font-family: var(--f-display); font-size: 24px; font-weight: 700; line-height: 1; letter-spacing: -.03em; }
+.keytag-time { font-family: var(--f-display); font-size: 24px; font-weight: 600; line-height: 1; letter-spacing: -.03em; }
 .keytag-end { font-size: 12.5px; opacity: .8; margin-top: 4px; }
 .keytag-body { padding: 14px 14px 14px 16px; min-width: 0; display: grid; gap: 6px; align-content: start; }
-.keytag-title { font-family: var(--f-display); font-size: 19px; font-weight: 650; line-height: 1.15; }
+.keytag-title { font-family: var(--f-display); font-size: 19px; font-weight: 600; line-height: 1.15; }
 .keytag.a_faire .keytag-stub { background: var(--brand); }
 .keytag.en_cours .keytag-stub { background: var(--blue); color: #fff; }
-[data-theme="dark"] .keytag.en_cours .keytag-stub { color: #0C2236; }
+[data-theme="dark"] .keytag.en_cours .keytag-stub { color: #0B1730; }
 .keytag.terminee .keytag-stub, .keytag.validee .keytag-stub { background: var(--sunk); color: var(--ink-2); border-right-color: var(--line); }
 .keytag.annulee { opacity: .6; }
 .keytag.annulee .keytag-stub { background: var(--sunk); color: var(--ink-3); }
@@ -144,12 +147,15 @@ h1, h2, h3 { font-family: var(--f-display); font-weight: 650; letter-spacing: -.
 /* -------------------------------------------------------- formulaires */
 .field { display: block; margin-top: 14px; }
 .field:first-child { margin-top: 0; }
-.field > span { display: block; font-size: 14px; font-weight: 700; color: var(--ink-2); margin-bottom: 6px; }
+.field > span { display: block; font-size: 14px; font-weight: 500; color: var(--ink-2); margin-bottom: 6px; }
 .field small { display: block; color: var(--ink-3); font-size: 13px; margin-top: 6px; }
 .input, .field input:not([type=checkbox]), .field select, .field textarea {
-  width: 100%; min-height: 46px; padding: 11px 13px; border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--surface); }
+  width: 100%; min-height: 50px; padding: 12px 16px; border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--surface); }
 .field textarea { min-height: 96px; resize: vertical; line-height: 1.45; }
 .field input:focus, .field select:focus, .field textarea:focus { outline: 2px solid var(--brand); outline-offset: -1px; border-color: transparent; }
+.field input::placeholder, .field textarea::placeholder { color: var(--ink-3); }
+.field.error input, .field.error textarea, .field.error select { border-color: var(--danger); }
+.field.error small { color: var(--danger); }
 .check { display: flex; align-items: center; gap: 12px; padding: 13px 2px; cursor: pointer; user-select: none; }
 .check input { width: 24px; height: 24px; accent-color: var(--brand); flex: none; margin: 0; }
 .check.done span { color: var(--ink-3); text-decoration: line-through; text-decoration-thickness: 1px; }
@@ -161,7 +167,7 @@ h1, h2, h3 { font-family: var(--f-display); font-weight: 650; letter-spacing: -.
 .chips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 4px; scrollbar-width: none; }
 .chips::-webkit-scrollbar { display: none; }
 .chip { flex: none; border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 8px 14px; font-weight: 700; font-size: 14px; cursor: pointer; color: var(--ink-2); display: inline-flex; gap: 6px; align-items: center; }
-.chip[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+.chip[aria-pressed="true"] { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); }
 .chip .n { font-variant-numeric: tabular-nums; opacity: .7; }
 .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .tile { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 4px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); cursor: pointer; font-size: 13px; font-weight: 700; color: var(--ink-2); text-align: center; }
@@ -245,7 +251,7 @@ button.notice { border: 0; width: 100%; text-align: left; cursor: pointer; font-
 .kv dd { margin: 0; }
 .code { font-family: ui-monospace, Menlo, monospace; font-size: 12.5px; word-break: break-all; background: var(--sunk); padding: 9px 10px; border-radius: 8px; }
 .stat { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); padding: 12px 14px; }
-.stat b { display: block; font-family: var(--f-display); font-size: 28px; font-weight: 700; line-height: 1.05; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.stat b { display: block; font-family: var(--f-display); font-size: 28px; font-weight: 600; line-height: 1.05; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .stat span { color: var(--ink-2); font-size: 13.5px; }
 .stat.alert b { color: var(--danger); }
 table.t { width: 100%; border-collapse: collapse; font-size: 14.5px; }

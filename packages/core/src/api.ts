@@ -1,4 +1,4 @@
-// Client de l'API My Laeti. Le jeton d'accès vient du lien (?t=…) et
+// Client de l'API SLPCK CORP. Le jeton d'accès vient du lien (?t=…) et
 // reste mémorisé sur le téléphone. Un "transport" de démonstration peut
 // remplacer le serveur pour essayer l'appli sans données réelles.
 

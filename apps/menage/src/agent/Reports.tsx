@@ -115,7 +115,7 @@ export function ReportForm({ missionId }: { missionId?: string }) {
 
   return (
     <div className="page">
-      <TopBar title="Signaler un problème" back right={<button type="button" className="icon-btn" style={{ background: "var(--danger)", color: "#fff", borderColor: "var(--danger)" }} aria-label="Appel d'urgence" onClick={() => open("Appel d'urgence", <EmergencyBody />)}><Icon name="phone" /></button>} />
+      <TopBar title="Signaler" back right={<button type="button" className="icon-btn" style={{ background: "var(--danger)", color: "#fff", borderColor: "var(--danger)" }} aria-label="Appel d'urgence" onClick={() => open("Appel d'urgence", <EmergencyBody />)}><Icon name="phone" /></button>} />
       {m ? <p className="t-sub" style={{ margin: "-8px 0 14px" }}>{m.property?.name}</p>
         : props!.length > 1 && <Field label="Logement"><select value={propId} onChange={(e) => setF({ ...f, prop: e.target.value })}>{props!.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Field>}
       <div className="tiles" role="group" aria-label="Type de problème" style={{ marginTop: 14 }}>

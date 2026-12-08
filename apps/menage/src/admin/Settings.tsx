@@ -66,7 +66,7 @@ export function Settings() {
           )}
         </div>
       </div>
-      <p className="t-muted" style={{ textAlign: "center", marginTop: 20 }}>My Laeti · version {APP_VERSION}</p>
+      <p className="t-muted" style={{ textAlign: "center", marginTop: 20 }}>SLPCK CORP · version {APP_VERSION}</p>
     </div>
   );
 }
@@ -105,8 +105,8 @@ export function Accounts() {
             </div>
             {!a.is_owner && (
               <div className="field" style={{ marginTop: 12 }}><span>Lien gestionnaire du client</span>
-                <ShareLink link={link} phone={mail ? undefined : a.contact} email={mail} subject="Ton accès My Laeti"
-                  message={`Bonjour${a.owner_name ? " " + a.owner_name : ""}, voici ton accès gestionnaire My Laeti pour ${a.name} : ${link}\nOuvre-le sur ton téléphone et ajoute-le à l'écran d'accueil. Dans « Agents », tu pourras ajouter tes agents et leur envoyer leur propre lien.`} />
+                <ShareLink link={link} phone={mail ? undefined : a.contact} email={mail} subject="Ton accès SLPCK CORP"
+                  message={`Bonjour${a.owner_name ? " " + a.owner_name : ""}, voici ton accès gestionnaire SLPCK CORP pour ${a.name} : ${link}\nOuvre-le sur ton téléphone et ajoute-le à l'écran d'accueil. Dans « Agents », tu pourras ajouter tes agents et leur envoyer leur propre lien.`} />
                 <div className="row wrap gap-s" style={{ marginTop: 6 }}>
                   <Button size="sm" variant="ghost" icon="sync" onClick={async () => {
                     if (!confirm("Créer un nouveau lien pour ce client ? L'ancien cessera de fonctionner.")) return;
