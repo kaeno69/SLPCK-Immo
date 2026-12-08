@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Avatar, Button, Empty, Field, Icon, Loading, useToast } from "@laeti/ui";
-import { firstName, waPhone, type Cleaner } from "@laeti/core";
+import { departement, departements, firstName, waPhone, type Cleaner, type Property } from "@laeti/core";
 import { useApp, useNav } from "../app";
 import { TopBar, copy } from "../shared";
 import { useDash } from "./AdminApp";
@@ -38,13 +38,23 @@ export function Agents() {
       {data.cleaners.length ? data.cleaners.map((c) => {
         const link = linkFor(c.token);
         const upcoming = data.missions.filter((m) => m.cleaner_id === c.id && m.date >= data.today && m.status === "a_faire").length;
+        const props = data.properties.filter((p) => c.property_ids?.includes(p.id));
         return (
           <section key={c.id} className="card">
-            <div className="row">
+            <div className="row top">
               <Avatar name={c.name} size={44} />
-              <div className="grow"><div className="t-h">{c.name}</div><div className="t-sub">{c.phone ? c.phone + " · " : ""}{upcoming} mission{upcoming > 1 ? "s" : ""} à venir</div></div>
+              <div className="grow">
+                <div className="row gap-s wrap"><span className="t-h">{c.name}</span>{departements(props).map((d) => <DeptTag key={d} d={d} />)}</div>
+                <div className="t-sub">{c.phone ? c.phone + " · " : ""}{upcoming} mission{upcoming > 1 ? "s" : ""} à venir</div>
+              </div>
               <Button size="sm" icon="edit" onClick={() => nav.push({ type: "agent", id: c.id })}>Modifier</Button>
             </div>
+            <button type="button" className="assigned" onClick={() => nav.push({ type: "agent", id: c.id })}>
+              <Icon name="home" size={18} />
+              {props.length ? <span className="grow">{props.length} logement{props.length > 1 ? "s" : ""} : {props.map((p) => p.name).join(", ")}</span>
+                : <span className="grow" style={{ color: "var(--danger)" }}>Aucun logement attribué : cet agent ne voit aucune mission</span>}
+              <Icon name="chevron" size={16} />
+            </button>
             <div className="field" style={{ marginTop: 14 }}><span>Son lien personnel</span>
               <ShareLink link={link} phone={c.phone} message={`Bonjour ${firstName(c.name)}, voici ton accès à SLPCK CORP : ${link}\nOuvre-le sur ton téléphone, ajoute-le à l'écran d'accueil, puis active les notifications dans Profil.`} />
               <Button size="sm" variant="ghost" icon="sync" style={{ marginTop: 6 }} onClick={async () => {
@@ -62,13 +72,21 @@ export function Agents() {
 export function AgentForm({ id }: { id?: string }) {
   const { data } = useDash();
   if (!data) return <div className="page"><TopBar title="Agent" back /><Loading /></div>;
-  return <AgentFormBody key={id ?? "new"} c={data.cleaners.find((x) => x.id === id)} />;
+  return <AgentFormBody key={id ?? "new"} c={data.cleaners.find((x) => x.id === id)} properties={data.properties} />;
 }
-function AgentFormBody({ c }: { c?: Cleaner }) {
+
+export const DeptTag = ({ d }: { d: string }) => <span className="dept" title={`Département ${d}`}>{d}</span>;
+
+function AgentFormBody({ c, properties }: { c?: Cleaner; properties: Property[] }) {
   const { api, invalidate } = useApp();
   const nav = useNav();
   const toast = useToast();
   const [name, setName] = useState(c?.name ?? ""), [phone, setPhone] = useState(c?.phone ?? "");
+  const [ids, setIds] = useState<string[]>(c?.property_ids ?? []);
+  const toggle = (pid: string) => setIds((l) => (l.includes(pid) ? l.filter((x) => x !== pid) : [...l, pid]));
+  const removed = (c?.property_ids ?? []).filter((p) => !ids.includes(p));
+  // Logements regroupés par département
+  const groups = [...new Set(properties.map((p) => departement(p.address) ?? "—"))].sort().map((d) => [d, properties.filter((p) => (departement(p.address) ?? "—") === d)] as const);
   return (
     <div className="page">
       <TopBar title={c ? "Modifier l'agent" : "Nouvel agent"} back />
@@ -76,8 +94,33 @@ function AgentFormBody({ c }: { c?: Cleaner }) {
         <Field label="Prénom et nom"><input value={name} onChange={(e) => setName(e.target.value)} placeholder="Sophie Martin" autoComplete="off" /></Field>
         <Field label="Téléphone" hint="Pour lui envoyer son lien par WhatsApp ou SMS."><input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="06 12 34 56 78" /></Field>
       </section>
+      <section className="card">
+        <div className="row"><h3 className="t-h grow">Logements attribués</h3><span className="t-muted">{ids.length} sur {properties.length}</span></div>
+        <p className="t-muted" style={{ margin: "4px 0 8px" }}>L'agent ne voit que ces logements : leurs ménages, leurs consignes, leur stock, et il ne reçoit des notifications que pour eux.</p>
+        {departements(properties.filter((p) => ids.includes(p.id))).length > 0 && (
+          <div className="row gap-s wrap" style={{ marginBottom: 6 }}><span className="t-muted">Départements :</span>{departements(properties.filter((p) => ids.includes(p.id))).map((d) => <DeptTag key={d} d={d} />)}</div>
+        )}
+        {properties.length ? groups.map(([d, list]) => (
+          <div key={d}>
+            <div className="row gap-s" style={{ margin: "12px 0 2px" }}>
+              {d !== "—" ? <DeptTag d={d} /> : <span className="t-muted">Sans code postal</span>}
+              <button type="button" className="btn ghost sm" style={{ marginLeft: "auto" }} onClick={() => {
+                const all = list.every((p) => ids.includes(p.id));
+                setIds((l) => (all ? l.filter((x) => !list.some((p) => p.id === x)) : [...new Set([...l, ...list.map((p) => p.id)])]));
+              }}>{list.every((p) => ids.includes(p.id)) ? "Tout retirer" : "Tout cocher"}</button>
+            </div>
+            {list.map((p) => (
+              <label key={p.id} className="check" style={{ borderTop: "1px solid var(--line)" }}>
+                <input type="checkbox" checked={ids.includes(p.id)} onChange={() => toggle(p.id)} />
+                <span className="grow"><b>{p.name}</b><span className="t-muted" style={{ display: "block" }}>{p.address || "Adresse non renseignée"}</span></span>
+              </label>
+            ))}
+          </div>
+        )) : <p className="t-muted">Aucun logement pour l'instant : ajoute-les dans l'onglet Logements.</p>}
+        {removed.length > 0 && <div className="notice warn" style={{ marginTop: 10 }}><Icon name="alert" /><span>Les ménages à venir de {removed.length > 1 ? "ces logements" : "ce logement"} lui seront retirés et passeront en « sans agent ».</span></div>}
+      </section>
       <Button variant="primary" size="lg" block style={{ marginTop: 14 }} onClick={async () => {
-        await api.call("cleaner_save", { id: c?.id, name: name.trim(), phone: phone.trim() });
+        await api.call("cleaner_save", { id: c?.id, name: name.trim(), phone: phone.trim(), property_ids: ids });
         invalidate(); toast(c ? "Agent enregistré" : "Agent ajouté : envoie-lui son lien"); nav.back();
       }}>{c ? "Enregistrer" : "Ajouter l'agent"}</Button>
       {c && <Button variant="danger" block style={{ marginTop: 8 }} onClick={async () => {

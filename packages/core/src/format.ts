@@ -49,3 +49,16 @@ export const plural = (n: number, one: string, many = one + "s") => `${n} ${n > 
 
 /** Numéro au format international pour WhatsApp (France par défaut) */
 export const waPhone = (p?: string) => (p || "").replace(/[^\d+]/g, "").replace(/^\+/, "").replace(/^0/, "33");
+
+/** Département à partir du code postal de l'adresse : « 69 », « 2A », « 974 »… */
+export function departement(address?: string | null): string | null {
+  const m = /\b(\d{5})\b/.exec(address ?? "");
+  if (!m) return null;
+  const cp = m[1];
+  if (cp.startsWith("97") || cp.startsWith("98")) return cp.slice(0, 3);
+  if (cp.startsWith("20")) return +cp < 20200 ? "2A" : "2B";
+  return cp.slice(0, 2);
+}
+/** Départements distincts d'une liste de logements, triés */
+export const departements = (props: { address?: string | null }[]) =>
+  [...new Set(props.map((p) => departement(p.address)).filter((d): d is string => !!d))].sort();

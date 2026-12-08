@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Button, Empty, Field, Icon, Loading, Thumb, useToast } from "@laeti/ui";
-import { DEFAULT_CHECKLIST, DEFAULT_CONSUMABLES, compressImage, fdatetime, pickFiles, slot, type Dashboard, type Property } from "@laeti/core";
+import { DEFAULT_CHECKLIST, DEFAULT_CONSUMABLES, compressImage, departement, fdatetime, pickFiles, slot, type Dashboard, type Property } from "@laeti/core";
+import { DeptTag } from "./Agents";
 import { useApp, useNav } from "../app";
 import { TopBar } from "../shared";
 import { useDash } from "./AdminApp";
@@ -17,8 +18,8 @@ export function Properties() {
         <button key={p.id} type="button" className="list-item" onClick={() => nav.push({ type: "property", id: p.id })}>
           <Thumb url={p.photo_url} />
           <div className="grow">
-            <div className="t-h">{p.name}</div>
-            <div className="t-sub">{slot(p.default_start, p.default_end)} · {data.cleaners.find((c) => c.id === p.cleaner_id)?.name ?? "Pas d'agent attitré"}</div>
+            <div className="row gap-s"><span className="t-h">{p.name}</span>{departement(p.address) && <DeptTag d={departement(p.address)!} />}</div>
+            <div className="t-sub">{slot(p.default_start, p.default_end)} · {(() => { const ag = data.cleaners.filter((c) => c.property_ids?.includes(p.id)); return ag.length ? ag.map((c) => c.name.split(" ")[0]).join(", ") : "Aucun agent attribué"; })()}</div>
             <div className="t-muted">{p.ical_urls.length ? `${p.ical_urls.length} calendrier${p.ical_urls.length > 1 ? "s" : ""} · ${p.last_sync_at ? "synchro " + fdatetime(p.last_sync_at) : "jamais synchronisé"}` : "Pas de calendrier : missions ajoutées à la main"}</div>
             {p.last_sync_error && <div className="t-small" style={{ color: "var(--danger)", fontWeight: 700 }}>{p.last_sync_error}</div>}
           </div>
@@ -86,7 +87,7 @@ function PropertyFormBody({ d, p }: { d: Dashboard; p?: Property }) {
       <section className="card">
         <h3 className="t-h" style={{ marginBottom: 12 }}>Ménages</h3>
         <div className="grid-2"><Field label="Ménage de"><input type="time" value={f.start} onChange={set("start")} /></Field><Field label="à"><input type="time" value={f.end} onChange={set("end")} /></Field></div>
-        <Field label="Agent attitré"><select value={f.cleaner} onChange={set("cleaner")}><option value="">Aucun</option>{d.cleaners.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
+        <Field label="Agent attitré" hint="Il reçoit automatiquement les ménages créés par le calendrier, et ce logement lui est attribué. D'autres agents peuvent y être attribués depuis l'onglet Agents."><select value={f.cleaner} onChange={set("cleaner")}><option value="">Aucun</option>{d.cleaners.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
         {p && <label className="check"><input type="checkbox" checked={f.apply} onChange={set("apply")} /><span>Appliquer l'agent et l'horaire aux ménages à venir déjà créés</span></label>}
         <Field label="Checklist" hint="Une tâche par ligne. Commence une ligne par # pour créer une pièce (ex. « # Cuisine ») : checklist et photos seront rangées par pièce.">
           <textarea style={{ minHeight: 240 }} value={f.checklist} onChange={set("checklist")} /></Field>

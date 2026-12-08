@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Button, Empty, Icon, IconButton, KeyTag, Loading, Segmented } from "@laeti/ui";
-import { addDays, capitalize, fdate, local, weekBounds, type Mission } from "@laeti/core";
+import { addDays, capitalize, dayLabel, durationLabel, fdate, local, minutesBetween, plural, weekBounds, type Mission } from "@laeti/core";
+import { TimeGrid } from "../timegrid";
 import { useNav } from "../app";
 import { TopBar } from "../shared";
 import { useMine } from "./AgentApp";
@@ -29,10 +30,22 @@ function DayHeading({ iso, today }: { iso: string; today: string }) {
   );
 }
 
+type PlanMode = "day" | "week" | "month";
+const useNarrow = () => {
+  const [n, setN] = useState(() => matchMedia("(max-width: 640px)").matches);
+  useEffect(() => { const q = matchMedia("(max-width: 640px)"); const f = () => setN(q.matches); q.addEventListener?.("change", f); return () => q.removeEventListener?.("change", f); }, []);
+  return n;
+};
+export function DayHead({ iso, today, compact }: { iso: string; today: string; compact?: boolean }) {
+  const d = new Date(iso + "T12:00:00");
+  return <><div className="colhead-dow">{d.toLocaleDateString("fr-FR", { weekday: compact ? "narrow" : "short" }).replace(".", "")}</div><div className="colhead-n">{d.getDate()}</div></>;
+}
+
 export function Planning() {
   const nav = useNav();
   const { data, error } = useMine();
-  const [mode, setMode] = useState<"week" | "month">(() => local.get("laeti_view", "week"));
+  const narrow = useNarrow();
+  const [mode, setMode] = useState<PlanMode>(() => { const v = local.get<string>("laeti_view", "week"); return v === "day" || v === "month" ? v : "week"; });
   const [ref, setRef] = useState<string | null>(null);
   const [sel, setSel] = useState<string | null>(null);
   const isNew = useSeen(data?.missions);
@@ -41,21 +54,35 @@ export function Planning() {
   const t = data.today, r = ref ?? t;
   const open = (m: Mission) => nav.push({ type: "mission", id: m.id });
   const card = (m: Mission) => <KeyTag key={m.id} m={m} compact onClick={() => open(m)} extra={isNew(m) && <NewPill />} />;
+  const live = data.missions.filter((m) => m.status !== "annulee");
 
   let body: React.ReactNode;
-  if (mode === "week") {
+  if (mode === "day") {
+    const list = live.filter((m) => m.date === r);
+    const mins = list.reduce((s, m) => s + minutesBetween(m.start_time, m.end_time), 0);
+    body = (
+      <>
+        <Stepper label={dayLabel(r, t) + " · " + fdate(r, { day: "numeric", month: "long" })} prev={() => setRef(addDays(r, -1))} next={() => setRef(addDays(r, 1))} />
+        <p className="t-muted" style={{ textAlign: "center", margin: "0 0 12px" }}>{list.length ? `${plural(list.length, "mission")} · ${durationLabel(mins)} prévues` : "Rien de prévu ce jour-là"}</p>
+        <TimeGrid columns={[{ key: r, date: r, highlight: r === t, head: <b>{capitalize(fdate(r, { weekday: "long", day: "numeric", month: "long" }))}</b>, missions: list }]} onOpen={open} hourHeight={64} />
+        {r !== t && <Button variant="ghost" block onClick={() => setRef(null)} style={{ marginTop: 10 }}>Revenir à aujourd'hui</Button>}
+      </>
+    );
+  } else if (mode === "week") {
     const [a, b] = weekBounds(r);
     const A = new Date(a + "T12:00:00"), B = new Date(b + "T12:00:00");
     const lbl = A.getMonth() === B.getMonth()
       ? `${A.getDate()} – ${B.getDate()} ${B.toLocaleDateString("fr-FR", { month: "long" })}`
       : `${A.getDate()} ${A.toLocaleDateString("fr-FR", { month: "short" })} – ${B.getDate()} ${B.toLocaleDateString("fr-FR", { month: "short" })}`;
-    const list = data.missions.filter((m) => m.date >= a && m.date <= b);
-    const days = [...new Set(list.map((m) => m.date))];
+    const days = Array.from({ length: 7 }, (_, i) => addDays(a, i));
+    const n = live.filter((m) => m.date >= a && m.date <= b);
+    const mins = n.reduce((s, m) => s + minutesBetween(m.start_time, m.end_time), 0);
     body = (
       <>
         <Stepper label={lbl} prev={() => setRef(addDays(r, -7))} next={() => setRef(addDays(r, 7))} />
-        {days.length ? days.map((d) => <div key={d}><DayHeading iso={d} today={t} />{list.filter((m) => m.date === d).map(card)}</div>)
-          : <div className="card flat" style={{ textAlign: "center", marginTop: 14 }}><span className="t-sub">Aucune mission cette semaine.</span></div>}
+        <p className="t-muted" style={{ textAlign: "center", margin: "0 0 12px" }}>{n.length ? `${plural(n.length, "mission")} · ${durationLabel(mins)} prévues` : "Aucune mission cette semaine"}</p>
+        <TimeGrid compact={narrow} hourHeight={narrow ? 44 : 56} onOpen={open}
+          columns={days.map((d) => ({ key: d, date: d, highlight: d === t, head: <DayHead iso={d} today={t} compact={narrow} />, missions: live.filter((m) => m.date === d) }))} />
         {weekBounds(r)[0] !== weekBounds(t)[0] && <Button variant="ghost" block onClick={() => setRef(null)} style={{ marginTop: 10 }}>Revenir à cette semaine</Button>}
       </>
     );
@@ -88,9 +115,9 @@ export function Planning() {
   }
 
   return (
-    <div className="page">
-      <TopBar title="Planning" />
-      <Segmented label="Affichage" value={mode} onChange={(v) => { setMode(v); local.set("laeti_view", v); }} options={[["week", "Semaine"], ["month", "Mois"]]} />
+    <div className={`page${mode === "week" && !narrow ? " wide" : ""}`}>
+      <TopBar title="Mon planning" />
+      <Segmented label="Affichage" value={mode} onChange={(v) => { setMode(v); local.set("laeti_view", v); }} options={[["day", "Jour"], ["week", "Semaine"], ["month", "Mois"]]} />
       {body}
     </div>
   );

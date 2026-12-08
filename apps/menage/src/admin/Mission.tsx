@@ -126,7 +126,9 @@ function MissionFormBody({ d, m, kind0 }: { d: Dashboard; m?: MissionDetail; kin
             <Field label="Début"><input type="time" value={f.start_time} onChange={set("start_time")} /></Field>
             <Field label="Fin"><input type="time" value={f.end_time} onChange={set("end_time")} /></Field>
           </div>
-          <Field label="Agent"><select value={f.cleaner_id} onChange={set("cleaner_id")}><option value="">Aucun pour l'instant</option>{d!.cleaners.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
+          <Field label="Agent" hint={f.cleaner_id && !d!.cleaners.find((c) => c.id === f.cleaner_id)?.property_ids?.includes(f.property_id) ? "Ce logement n'est pas encore attribué à cet agent : il lui sera attribué en enregistrant." : undefined}>
+            <select value={f.cleaner_id} onChange={set("cleaner_id")}><option value="">Aucun pour l'instant</option>
+              {d!.cleaners.map((c) => <option key={c.id} value={c.id}>{c.name}{c.property_ids?.includes(f.property_id) ? "" : " (non attribué)"}</option>)}</select></Field>
           {m && <Field label="Statut"><select value={f.status} onChange={set("status")}>{Object.entries(STATUS_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>}
           <Field label={kind === "speciale" ? "Consignes de la mission" : "Consignes pour ce ménage"}>
             <textarea value={f.description} onChange={set("description")} placeholder={kind === "speciale" ? "Ex. : les décos sont dans le carton rouge du placard." : "Facultatif : ex. arrivée anticipée à 14h, lit bébé à installer…"} /></Field>

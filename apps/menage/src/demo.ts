@@ -16,16 +16,17 @@ export function demoTransport(role: "admin" | "cleaner"): Transport {
   const today = toIso(new Date());
   const acc = { id: "acc1", name: "Conciergerie des Écluses", owner_name: "Matthis", is_owner: true, emergency_name: "Matthis", emergency_phone: "06 12 34 56 78" };
   const cleaners = [
-    { id: "c1", name: "Laetitia Moreau", phone: "06 11 22 33 44", token: "demo-agent-laetitia" },
-    { id: "c2", name: "Sophie Martin", phone: "06 55 66 77 88", token: "demo-agent-sophie" },
+    { id: "c1", name: "Laetitia Moreau", phone: "06 11 22 33 44", token: "demo-agent-laetitia", property_ids: ["p1", "p2", "p3"] },
+    { id: "c2", name: "Sophie Martin", phone: "06 55 66 77 88", token: "demo-agent-sophie", property_ids: ["p3", "p4"] },
   ];
   const base = { account_id: "acc1", checklist: DEFAULT_CHECKLIST, consumables: DEFAULT_CONSUMABLES, ical_urls: ["https://www.airbnb.fr/calendar/ical/123456.ics?s=demo"], last_sync_at: new Date().toISOString(), last_sync_error: null as string | null };
   const properties: any[] = [
-    { ...base, id: "p1", name: "T2 rue du 1er Mai", address: "12 rue du 1er Mai, 76500 Elbeuf", photo_url: photoOf(150, "T2 rue du 1er Mai"), default_start: "11:00", default_end: "14:00", cleaner_id: "c1",
+    { ...base, id: "p1", name: "T2 rue du 1er Mai", address: "12 rue Paul Bert, 69003 Lyon", photo_url: photoOf(150, "T2 rue du 1er Mai"), default_start: "11:00", default_end: "14:00", cleaner_id: "c1",
       notes: "Linge sale dans le grand sac bleu de l'entrée.\nLocal poubelles au fond de la cour, à droite.", access_info: "Boîte à clés à gauche de la porte : code 2580.\nDigicode immeuble : B4712. 2e étage, porte de droite.", equipment: "Aspirateur et serpillière dans le placard de l'entrée.\nProduits sous l'évier.", stock: { "Papier toilette": 6, "Sacs poubelle": 2, "Éponges": 1, "Café / thé": 4, "Draps": 3, "Serviettes de bain": 5 } },
-    { ...base, id: "p2", name: "Studio Vieux-Marché", address: "4 place du Vieux-Marché, 76000 Rouen", photo_url: photoOf(30, "Studio Vieux-Marché"), default_start: "10:30", default_end: "12:30", cleaner_id: "c1",
+    { ...base, id: "p2", name: "Studio Jean-Jaurès", address: "4 place Jean-Jaurès, 42000 Saint-Étienne", photo_url: photoOf(30, "Studio Jean-Jaurès"), default_start: "10:30", default_end: "12:30", cleaner_id: "c1",
       notes: "Bien aérer : odeur de friture si la fenêtre reste fermée.", access_info: "Clés chez le caviste en bas (ouvert dès 9h30).", equipment: "", stock: { "Papier toilette": 2, "Lessive": 1 } },
-    { ...base, id: "p3", name: "Maison des Écluses", address: "8 quai des Écluses, 76320 Saint-Pierre-lès-Elbeuf", photo_url: null, default_start: "10:00", default_end: "15:00", cleaner_id: "c2", ical_urls: [], notes: "", access_info: "Portail : 0409#", equipment: "Lave-linge dans le garage.", stock: {} },
+    { ...base, id: "p3", name: "Maison des Écluses", address: "8 quai des Écluses, 01000 Bourg-en-Bresse", photo_url: null, default_start: "10:00", default_end: "15:00", cleaner_id: "c2", ical_urls: [], notes: "", access_info: "Portail : 0409#", equipment: "Lave-linge dans le garage.", stock: {} },
+    { ...base, id: "p4", name: "Duplex Croix-Rousse", address: "21 montée de la Grande-Côte, 69001 Lyon", photo_url: null, default_start: "10:00", default_end: "13:00", cleaner_id: "c2", ical_urls: [], notes: "", access_info: "", equipment: "", stock: {} },
   ];
   const M = (o: any) => ({
     id: uid(), cleaner_id: "c1", status: "a_faire", kind: "menage", title: null, description: "", checklist: [], checklist_state: {}, require_photo: true,
@@ -86,7 +87,8 @@ export function demoTransport(role: "admin" | "cleaner"): Transport {
 
   const A: Record<string, (b: any) => any> = {
     whoami: () => ({ role, name: me ? me.name : acc.owner_name, account: { name: acc.name, owner_name: acc.owner_name, is_owner: acc.is_owner }, emergency: { name: acc.emergency_name, phone: acc.emergency_phone } }),
-    my_missions: () => ({ today, missions: sorted(missions.filter((m) => !me || m.cleaner_id === me.id)).map(shape), open_reports: reports.filter((r) => r.status === "nouveau" && (!me || r.cleaner_id === me.id)).length }),
+    my_missions: () => ({ today, missions: sorted(missions.filter((m) => !me || (m.cleaner_id === me.id && me.property_ids.includes(m.property_id)))).map(shape), open_reports: reports.filter((r) => r.status === "nouveau" && (!me || r.cleaner_id === me.id)).length,
+      properties: properties.filter((p) => !me || me.property_ids.includes(p.id)).map((p) => propLite(p.id)) }),
     mission_get: (b) => ({ mission: detail(b.id) }),
     mission_start: (b) => { start(find(b.id)); return { mission: detail(b.id) }; },
     checklist_update: (b) => { const m = find(b.id); m.checklist_state = b.state; start(m); return { ok: true }; },
@@ -109,6 +111,7 @@ export function demoTransport(role: "admin" | "cleaner"): Transport {
       let m = missions.find((x) => x.id === b.id);
       if (m) Object.assign(m, row, b.status ? { status: b.status } : {});
       else { m = M({ ...row, property_id: b.property_id, source: "manuel" }); missions.push(m); }
+      const c = cleaners.find((x) => x.id === row.cleaner_id); if (c && !c.property_ids.includes(m.property_id)) c.property_ids.push(m.property_id);
       return { mission: detail(m.id) };
     },
     mission_delete: (b) => { missions.splice(missions.findIndex((m) => m.id === b.id), 1); return { ok: true }; },
@@ -120,11 +123,23 @@ export function demoTransport(role: "admin" | "cleaner"): Transport {
       const row = { name: b.name, address: b.address, ical_urls: b.ical_urls, default_start: b.default_start, default_end: b.default_end, cleaner_id: b.cleaner_id || null, checklist: b.checklist, consumables: b.consumables, notes: b.notes, access_info: b.access_info, equipment: b.equipment };
       let p = properties.find((x) => x.id === b.id);
       if (p) Object.assign(p, row); else { p = { ...base, ...row, id: uid(), photo_url: null, stock: {} }; properties.push(p); }
+      const ag = cleaners.find((x) => x.id === row.cleaner_id); if (ag && !ag.property_ids.includes(p.id)) ag.property_ids.push(p.id);
       return { id: p.id, sync: p.ical_urls.length ? { property: p.name, created: 0, updated: 0, cancelled: 0, error: null } : null };
     },
     property_delete: (b) => { properties.splice(properties.findIndex((p) => p.id === b.id), 1); return { ok: true }; },
     property_photo: (b) => { properties.find((p) => p.id === b.id).photo_url = b.data; return { ok: true }; },
-    cleaner_save: (b) => { if (!b.name) throw new Error("Donne le prénom et le nom de l'agent"); const c = cleaners.find((x) => x.id === b.id); if (c) Object.assign(c, { name: b.name, phone: b.phone }); else cleaners.push({ id: uid(), name: b.name, phone: b.phone, token: "demo-" + uid() }); return { ok: true }; },
+    cleaner_save: (b) => {
+      if (!b.name) throw new Error("Donne le prénom et le nom de l'agent");
+      let c = cleaners.find((x) => x.id === b.id);
+      if (c) Object.assign(c, { name: b.name, phone: b.phone }); else { c = { id: uid(), name: b.name, phone: b.phone, token: "demo-" + uid(), property_ids: [] }; cleaners.push(c); }
+      if (Array.isArray(b.property_ids)) {
+        const removed = c.property_ids.filter((p: string) => !b.property_ids.includes(p));
+        missions.forEach((m) => { if (m.cleaner_id === c!.id && removed.includes(m.property_id) && m.status === "a_faire" && m.date >= today) m.cleaner_id = null; });
+        properties.forEach((p) => { if (p.cleaner_id === c!.id && removed.includes(p.id)) p.cleaner_id = null; });
+        c.property_ids = [...b.property_ids];
+      }
+      return { id: c.id };
+    },
     cleaner_delete: (b) => { cleaners.splice(cleaners.findIndex((c) => c.id === b.id), 1); return { ok: true }; },
     cleaner_new_link: (b) => { const c = cleaners.find((x) => x.id === b.id)!; c.token = "demo-" + uid(); return { token: c.token }; },
     settings_save: (b) => { if ("name" in b) acc.name = b.name; if ("owner_name" in b) acc.owner_name = b.owner_name; if ("emergency_name" in b) acc.emergency_name = b.emergency_name; if ("emergency_phone" in b) acc.emergency_phone = b.emergency_phone; return { ok: true }; },

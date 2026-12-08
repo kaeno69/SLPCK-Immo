@@ -15,9 +15,9 @@ const PLACEHOLDER: Record<string, string> = {
   equipement: "Ex. : le mitigeur de la douche fuit", proprete: "Ex. : tache sur le canapé", degradation: "Ex. : verre cassé, mur abîmé", autre: "Ex. : clé introuvable",
 };
 
-function useProps(): PropertyInfo[] | undefined {
+export function useProps(): PropertyInfo[] | undefined {
   const { data } = useMine();
-  return useMemo(() => data && [...new Map(data.missions.filter((m) => m.property).map((m) => [m.property!.id, m.property!])).values()], [data]);
+  return useMemo(() => data && (data.properties ?? [...new Map(data.missions.filter((m) => m.property).map((m) => [m.property!.id, m.property!])).values()]), [data]);
 }
 
 // ------------------------------------------------------------ consommables & linge

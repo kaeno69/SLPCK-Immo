@@ -1,6 +1,9 @@
 import React, { useState } from "react";
 import { Button, Chips, Empty, Icon, IconButton, KeyTag, Loading, useToast } from "@laeti/ui";
-import { capitalize, fdate, fshort, type ArchiveMission, type Mission, type SyncResult } from "@laeti/core";
+import { addDays, capitalize, dayLabel, durationLabel, fdate, fshort, local, minutesBetween, plural, weekBounds, type ArchiveMission, type Mission, type SyncResult } from "@laeti/core";
+import { AGENT_COLORS, TimeGrid } from "../timegrid";
+import { DayHead } from "../agent/Planning";
+import { Segmented } from "@laeti/ui";
 import { useApp, useData, useNav } from "../app";
 import { PushNudge, TopBar } from "../shared";
 import { NewPill, useSeen } from "../agent/Planning";
@@ -22,10 +25,16 @@ export function AdminPlanning() {
   const toast = useToast();
   const { data, error } = useDash();
   const [f, setF] = useState<Filter>("upcoming");
+  const [mode, setModeState] = useState<"list" | "day" | "week">(() => local.get("laeti_admin_view", "list"));
+  const setMode = (v: "list" | "day" | "week") => { setModeState(v); local.set("laeti_admin_view", v); };
+  const [who, setWho] = useState<string>("all");
+  const [ref, setRef] = useState<string | null>(null);
   const isNew = useSeen(data?.missions, "admin");
   if (error && !data) return <div className="page wide"><Empty title="Tableau de bord indisponible">{error}</Empty></div>;
   if (!data) return <div className="page wide"><TopBar title="Planning" /><Loading /></div>;
-  const t = data.today, ms = data.missions;
+  const t = data.today;
+  const colorOf = (m: Mission) => { const i = data.cleaners.findIndex((c) => c.id === m.cleaner_id); return i < 0 ? "#FF5A6E" : AGENT_COLORS[i % AGENT_COLORS.length]; };
+  const ms = data.missions.filter((m) => who === "all" || (who === "none" ? !m.cleaner_id : m.cleaner_id === who));
 
   const sync = async () => {
     const r: { results: SyncResult[] } = await api.call("sync_now");
@@ -70,7 +79,20 @@ export function AdminPlanning() {
         <button type="button" className="stat" style={{ textAlign: "left", cursor: "pointer" }} onClick={() => setF("validate")}><b>{counts.validate}</b><span>à valider</span></button>
         <div className={`stat${counts.noagent ? " alert" : ""}`}><b>{counts.noagent}</b><span>sans agent</span></div>
       </div>
-      <div style={{ margin: "16px 0 4px" }}>
+      <div className="plan-toolbar">
+        <div style={{ minWidth: 240 }}><Segmented label="Affichage" value={mode} onChange={setMode} options={[["list", "Liste"], ["day", "Jour"], ["week", "Semaine"]]} /></div>
+        <div className="chips" role="group" aria-label="Agent" style={{ flex: "1 1 300px" }}>
+          <button type="button" className="chip" aria-pressed={who === "all"} onClick={() => setWho("all")}>Tous les agents</button>
+          {data.cleaners.map((c, i) => (
+            <button key={c.id} type="button" className="chip" aria-pressed={who === c.id} onClick={() => setWho(c.id)}>
+              <span style={{ width: 10, height: 10, borderRadius: "50%", background: AGENT_COLORS[i % AGENT_COLORS.length] }} />{c.name.split(" ")[0]}
+            </button>
+          ))}
+          <button type="button" className="chip" aria-pressed={who === "none"} onClick={() => setWho("none")}>Sans agent</button>
+        </div>
+      </div>
+      {mode !== "list" ? Grid() : <>
+      <div style={{ margin: "4px 0 4px" }}>
         <Chips label="Filtrer" value={f} onChange={setF} options={[["upcoming", "À venir"], ["validate", "À valider", counts.validate], ["past", "Passées"], ["cancelled", "Annulées"], ["archive", "Photos archivées"]]} />
       </div>
       {f === "archive" ? <Archive /> : days.length ? days.map((d) => (
@@ -81,6 +103,58 @@ export function AdminPlanning() {
           ))}</div>
         </section>
       )) : <div className="card flat" style={{ marginTop: 10 }}><span className="t-sub">Rien à afficher ici.</span></div>}
+      </>}
+    </div>
+  );
+
+  // Vues agenda : Jour (une colonne par agent) et Semaine (une colonne par jour)
+  function Grid() {
+    const r = ref ?? t, live = ms.filter((m) => m.status !== "annulee");
+    const open = (m: Mission) => nav.push({ type: "mission", id: m.id });
+    if (mode === "day") {
+      const list = live.filter((m) => m.date === r);
+      const agents = data!.cleaners.map((c, i) => ({ c, i })).filter(({ c }) => who === "all" || who === c.id);
+      const cols = agents.map(({ c, i }) => {
+        const own = list.filter((m) => m.cleaner_id === c.id);
+        return { key: c.id, date: r, missions: own, head: (
+          <div className="lane-head"><span className="avatar-dot" style={{ background: AGENT_COLORS[i % AGENT_COLORS.length] }}>{c.name[0]}</span>
+            <span style={{ minWidth: 0 }}><b>{c.name}</b><small>{own.length ? `${plural(own.length, "mission")} · ${durationLabel(own.reduce((s, m) => s + minutesBetween(m.start_time, m.end_time), 0))}` : "libre"}</small></span></div>) };
+      });
+      const none = list.filter((m) => !m.cleaner_id);
+      if ((who === "all" && none.length) || who === "none") cols.push({ key: "none", date: r, missions: none, head: (
+        <div className="lane-head"><span className="avatar-dot" style={{ background: "var(--danger-soft)", color: "var(--danger)" }}>?</span><span><b>Sans agent</b><small style={{ color: "var(--danger)" }}>{none.length ? `${none.length} à attribuer` : "aucune"}</small></span></div>) });
+      return (
+        <>
+          <Stepper label={`${dayLabel(r, t)} · ${fdate(r, { day: "numeric", month: "long" })}`} onPrev={() => setRef(addDays(r, -1))} onNext={() => setRef(addDays(r, 1))} onToday={r !== t ? () => setRef(null) : undefined} />
+          <div style={{ overflowX: "auto" }}><div style={{ minWidth: cols.length * 170 + 60 }}>
+            <TimeGrid columns={cols} onOpen={open} colorOf={colorOf} hourHeight={60} />
+          </div></div>
+        </>
+      );
+    }
+    const [a, b] = weekBounds(r);
+    const days = Array.from({ length: 7 }, (_, i) => addDays(a, i));
+    const A = new Date(a + "T12:00:00"), B = new Date(b + "T12:00:00");
+    return (
+      <>
+        <Stepper label={`${A.getDate()} ${A.toLocaleDateString("fr-FR", { month: "short" })} – ${B.getDate()} ${B.toLocaleDateString("fr-FR", { month: "long", year: "numeric" })}`}
+          onPrev={() => setRef(addDays(r, -7))} onNext={() => setRef(addDays(r, 7))} onToday={weekBounds(t)[0] !== a ? () => setRef(null) : undefined} />
+        <div style={{ overflowX: "auto" }}><div style={{ minWidth: 760 }}>
+          <TimeGrid columns={days.map((d) => ({ key: d, date: d, highlight: d === t, head: <DayHead iso={d} today={t} />, missions: live.filter((m) => m.date === d) }))}
+            onOpen={open} colorOf={colorOf} hourHeight={52} subtitle={(m) => (m.kind === "speciale" ? m.property?.name : m.cleaner?.name ?? "Sans agent")} />
+        </div></div>
+      </>
+    );
+  }
+}
+
+function Stepper({ label, onPrev, onNext, onToday }: { label: string; onPrev: () => void; onNext: () => void; onToday?: () => void }) {
+  return (
+    <div className="row" style={{ margin: "6px 0 12px" }}>
+      <IconButton icon="back" label="Précédent" onClick={onPrev} />
+      <b className="grow t-h" style={{ textAlign: "center" }}>{label}</b>
+      {onToday && <Button size="sm" onClick={onToday}>Aujourd'hui</Button>}
+      <button type="button" className="icon-btn" aria-label="Suivant" onClick={onNext}><Icon name="chevron" /></button>
     </div>
   );
 }

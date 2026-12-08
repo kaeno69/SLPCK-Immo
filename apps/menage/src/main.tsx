@@ -29,9 +29,9 @@ function Root() {
       setMe(w);
       if (w.role === "admin") {
         // Icônes et manifeste propres au gestionnaire (?v= force le rafraîchissement du cache)
-        document.querySelector<HTMLLinkElement>("link[rel=manifest]")?.setAttribute("href", "manifest-admin.webmanifest?v=2");
-        document.querySelector<HTMLLinkElement>("link[rel=icon]")?.setAttribute("href", "admin-192.png?v=2");
-        document.querySelector<HTMLLinkElement>("link[rel=apple-touch-icon]")?.setAttribute("href", "admin-180.png?v=2");
+        document.querySelector<HTMLLinkElement>("link[rel=manifest]")?.setAttribute("href", "manifest-admin.webmanifest?v=3");
+        document.querySelector<HTMLLinkElement>("link[rel=icon]")?.setAttribute("href", "admin-192.png?v=3");
+        document.querySelector<HTMLLinkElement>("link[rel=apple-touch-icon]")?.setAttribute("href", "admin-180.png?v=3");
       }
     }, (e) => setErr(e.message));
   }, []);
