@@ -204,3 +204,32 @@
 .dept-pick button small { font-size: 12px; color: var(--ink-3); }
 .dept-pick button[aria-pressed="true"] { border-color: var(--brand); background: var(--brand-soft); color: var(--brand-text); }
 .dept-pick button[aria-pressed="true"] small { color: var(--brand-text); }
+
+/* ---------- vue Mois « étiquettes par logement » */
+.ml-legend { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.ml-legend span { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--ink-2); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px 4px 7px; }
+.ml-legend i { width: 10px; height: 10px; border-radius: 3px; }
+.ml-legend b { color: var(--brand-text); font-size: 12px; }
+.ml-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 8px 6px; }
+.ml-dow { font-size: 11.5px; color: var(--ink-3); text-align: center; padding: 4px 0 6px; font-weight: 600; }
+.ml-day { min-height: 78px; border-radius: 10px; border: 1.5px solid transparent; background: transparent; padding: 4px 3px; display: flex; flex-direction: column; gap: 3px; font: inherit; color: var(--ink); cursor: pointer; text-align: left; min-width: 0; }
+.ml-day.busy { background: var(--sunk); }
+.ml-day.past { opacity: .55; }
+.ml-day.today { border-color: var(--brand-text); }
+.ml-day.today .ml-n { color: var(--brand-text); font-weight: 700; }
+.ml-day.sel { border-color: var(--brand); background: var(--brand-soft); opacity: 1; }
+.ml-n { font-size: 12.5px; font-weight: 500; padding-left: 2px; font-variant-numeric: tabular-nums; }
+.ml-chip { display: block; font-size: 10.5px; font-weight: 600; line-height: 1.25; padding: 2px 3px; border-radius: 5px; border-left: 3px solid var(--c); background: color-mix(in srgb, var(--c) 24%, var(--surface)); white-space: nowrap; overflow: hidden; text-overflow: clip; }
+.ml-chip.annulee { text-decoration: line-through; opacity: .5; }
+.ml-more { font-size: 10.5px; color: var(--brand-text); font-weight: 600; padding-left: 2px; }
+.ml-card { display: flex; align-items: stretch; width: 100%; border: 1px solid var(--line); background: var(--surface); border-radius: 16px; overflow: hidden; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.ml-card > svg { align-self: center; margin: 0 12px 0 4px; color: var(--ink-3); flex: none; }
+.ml-card.annulee { opacity: .55; }
+.ml-stub { width: 68px; flex: none; background: var(--c); color: #090813; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 10px 0; }
+.ml-stub b { font-size: 17px; font-weight: 700; }
+.ml-stub small { font-size: 11.5px; font-weight: 600; }
+.ml-body { flex: 1; min-width: 0; padding: 10px 12px; display: grid; gap: 3px; }
+.ml-st { font-size: 13px; font-weight: 600; color: var(--amber); }
+.ml-st.en_cours { color: var(--blue); } .ml-st.terminee, .ml-st.validee { color: var(--ok); } .ml-st.annulee { color: var(--ink-3); }
+.ml-free { border: 1px dashed var(--line); border-radius: 16px; padding: 16px; text-align: center; color: var(--ink-2); }
+@media (min-width: 720px) { .ml-day { min-height: 96px; padding: 6px; } .ml-chip { font-size: 12px; padding: 3px 5px; } .ml-n { font-size: 14px; } }

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Button, Empty, Icon, IconButton, KeyTag, Loading, Segmented } from "@laeti/ui";
 import { addDays, capitalize, dayLabel, durationLabel, fdate, local, minutesBetween, plural, weekBounds, type Mission } from "@laeti/core";
 import { TimeGrid } from "../timegrid";
+import { MonthLabels } from "../month";
 import { useNav } from "../app";
 import { TopBar } from "../shared";
 import { useMine } from "./AgentApp";
@@ -20,16 +21,6 @@ export function useSeen(list: Mission[] | undefined, role = "agent") {
 }
 export const NewPill = () => <span className="pill nouveau" style={{ justifySelf: "start" }}>Nouveau</span>;
 
-function DayHeading({ iso, today }: { iso: string; today: string }) {
-  const d = new Date(iso + "T12:00:00");
-  return (
-    <div className="row" style={{ margin: "18px 2px 8px", gap: 10 }}>
-      <span className="t-h" style={{ color: iso === today ? "var(--brand-text)" : undefined }}>{iso === today ? "Aujourd'hui" : capitalize(d.toLocaleDateString("fr-FR", { weekday: "long" }))}</span>
-      <span className="t-muted">{d.toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}</span>
-    </div>
-  );
-}
-
 type PlanMode = "day" | "week" | "month";
 const useNarrow = () => {
   const [n, setN] = useState(() => matchMedia("(max-width: 640px)").matches);
@@ -47,13 +38,11 @@ export function Planning() {
   const narrow = useNarrow();
   const [mode, setMode] = useState<PlanMode>(() => { const v = local.get<string>("laeti_view", "week"); return v === "day" || v === "month" ? v : "week"; });
   const [ref, setRef] = useState<string | null>(null);
-  const [sel, setSel] = useState<string | null>(null);
-  const isNew = useSeen(data?.missions);
+  useSeen(data?.missions);
   if (error && !data) return <div className="page"><Empty title="Planning indisponible">{error}</Empty></div>;
   if (!data) return <div className="page"><TopBar title="Planning" /><Loading /></div>;
   const t = data.today, r = ref ?? t;
   const open = (m: Mission) => nav.push({ type: "mission", id: m.id });
-  const card = (m: Mission) => <KeyTag key={m.id} m={m} compact onClick={() => open(m)} extra={isNew(m) && <NewPill />} />;
   const live = data.missions.filter((m) => m.status !== "annulee");
 
   let body: React.ReactNode;
@@ -87,31 +76,7 @@ export function Planning() {
       </>
     );
   } else {
-    const month = r.slice(0, 7), day = sel ?? t;
-    const [y, mo] = month.split("-").map(Number);
-    const firstDow = (new Date(y, mo - 1, 1).getDay() + 6) % 7, n = new Date(y, mo, 0).getDate();
-    const byDay: Record<string, Mission[]> = {};
-    data.missions.forEach((m) => (byDay[m.date] ??= []).push(m));
-    const cells: React.ReactNode[] = Array.from({ length: firstDow }, (_, i) => <span key={"e" + i} />);
-    for (let i = 1; i <= n; i++) {
-      const k = `${month}-${String(i).padStart(2, "0")}`, ms = byDay[k] ?? [];
-      cells.push(
-        <button key={k} type="button" className={`cal-d${k === t ? " today" : ""}${k === day ? " sel" : ""}`} onClick={() => setSel(k)} aria-label={`${fdate(k)} : ${ms.length} mission(s)`}>
-          <span>{i}</span><span className="cal-dots">{ms.slice(0, 3).map((m) => <i key={m.id} className={m.status} />)}</span>
-        </button>,
-      );
-    }
-    const shift = (k: number) => { const d = new Date(y, mo - 1 + k, 1); setRef(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`); };
-    body = (
-      <>
-        <Stepper label={capitalize(new Date(y, mo - 1, 15).toLocaleDateString("fr-FR", { month: "long", year: "numeric" }))} prev={() => shift(-1)} next={() => shift(1)} />
-        <div className="card" style={{ padding: 10, marginTop: 10 }}>
-          <div className="cal">{["L", "M", "M", "J", "V", "S", "D"].map((x, i) => <span key={i} className="cal-dow">{x}</span>)}{cells}</div>
-        </div>
-        <DayHeading iso={day} today={t} />
-        {(byDay[day] ?? []).length ? byDay[day].map(card) : <p className="t-muted" style={{ margin: "0 2px" }}>Pas de ménage ce jour-là.</p>}
-      </>
-    );
+    body = <MonthLabels missions={data.missions} properties={data.properties ?? []} today={t} onOpen={open} />;
   }
 
   return (

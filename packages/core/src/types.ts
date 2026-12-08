@@ -51,7 +51,7 @@ export interface Property extends PropertyInfo {
   last_sync_error: string | null;
 }
 
-export interface Cleaner { id: string; name: string; phone: string; token: string; /** Logements attribués (onglet Agents) */ property_ids: string[] }
+export interface Cleaner { id: string; name: string; phone: string; token: string; /** Logements attribués (onglet Agents) */ property_ids: string[]; /** Départements choisis sur sa fiche */ departments?: string[] }
 
 export interface Photo { id: string; kind: "avant" | "apres"; room: string | null; url: string; created_at?: string }
 
@@ -95,7 +95,7 @@ export interface Report {
   photos: { id: string; url: string }[];
 }
 
-export interface MyMissions { today: string; missions: Mission[]; open_reports: number; /** Logements attribués à l'agent */ properties?: PropertyInfo[] }
+export interface MyMissions { today: string; missions: Mission[]; open_reports: number; /** Logements attribués à l'agent */ properties?: PropertyInfo[]; /** Départements choisis sur la fiche de l'agent */ departments?: string[] }
 
 export interface Dashboard {
   today: string;

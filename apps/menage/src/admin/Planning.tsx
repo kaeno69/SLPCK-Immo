@@ -3,6 +3,7 @@ import { Button, Chips, Empty, Icon, IconButton, KeyTag, Loading, useToast } fro
 import { addDays, capitalize, dayLabel, durationLabel, fdate, fshort, local, minutesBetween, plural, weekBounds, type ArchiveMission, type Mission, type SyncResult } from "@laeti/core";
 import { AGENT_COLORS, TimeGrid } from "../timegrid";
 import { DayHead } from "../agent/Planning";
+import { MonthLabels } from "../month";
 import { Segmented } from "@laeti/ui";
 import { useApp, useData, useNav } from "../app";
 import { PushNudge, TopBar } from "../shared";
@@ -25,8 +26,8 @@ export function AdminPlanning() {
   const toast = useToast();
   const { data, error } = useDash();
   const [f, setF] = useState<Filter>("upcoming");
-  const [mode, setModeState] = useState<"list" | "day" | "week">(() => local.get("laeti_admin_view", "list"));
-  const setMode = (v: "list" | "day" | "week") => { setModeState(v); local.set("laeti_admin_view", v); };
+  const [mode, setModeState] = useState<"list" | "day" | "week" | "month">(() => local.get("laeti_admin_view", "list"));
+  const setMode = (v: "list" | "day" | "week" | "month") => { setModeState(v); local.set("laeti_admin_view", v); };
   const [who, setWho] = useState<string>("all");
   const [ref, setRef] = useState<string | null>(null);
   const isNew = useSeen(data?.missions, "admin");
@@ -80,7 +81,7 @@ export function AdminPlanning() {
         <div className={`stat${counts.noagent ? " alert" : ""}`}><b>{counts.noagent}</b><span>sans agent</span></div>
       </div>
       <div className="plan-toolbar">
-        <div style={{ minWidth: 240 }}><Segmented label="Affichage" value={mode} onChange={setMode} options={[["list", "Liste"], ["day", "Jour"], ["week", "Semaine"]]} /></div>
+        <div style={{ minWidth: 300 }}><Segmented label="Affichage" value={mode} onChange={setMode} options={[["list", "Liste"], ["day", "Jour"], ["week", "Semaine"], ["month", "Mois"]]} /></div>
         <div className="chips" role="group" aria-label="Agent" style={{ flex: "1 1 300px" }}>
           <button type="button" className="chip" aria-pressed={who === "all"} onClick={() => setWho("all")}>Tous les agents</button>
           {data.cleaners.map((c, i) => (
@@ -111,6 +112,7 @@ export function AdminPlanning() {
   function Grid() {
     const r = ref ?? t, live = ms.filter((m) => m.status !== "annulee");
     const open = (m: Mission) => nav.push({ type: "mission", id: m.id });
+    if (mode === "month") return <MonthLabels missions={ms} properties={data!.properties} today={t} onOpen={open} showAgent cleanerColor={colorOf} />;
     if (mode === "day") {
       const list = live.filter((m) => m.date === r);
       const agents = data!.cleaners.map((c, i) => ({ c, i })).filter(({ c }) => who === "all" || who === c.id);

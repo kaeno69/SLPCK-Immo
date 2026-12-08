@@ -16,8 +16,8 @@ export function demoTransport(role: "admin" | "cleaner"): Transport {
   const today = toIso(new Date());
   const acc = { id: "acc1", name: "Conciergerie des Écluses", owner_name: "Matthis", is_owner: true, emergency_name: "Matthis", emergency_phone: "06 12 34 56 78" };
   const cleaners = [
-    { id: "c1", name: "Laetitia Moreau", phone: "06 11 22 33 44", token: "demo-agent-laetitia", property_ids: ["p1", "p2", "p3"] },
-    { id: "c2", name: "Sophie Martin", phone: "06 55 66 77 88", token: "demo-agent-sophie", property_ids: ["p3", "p4"] },
+    { id: "c1", name: "Laetitia Moreau", phone: "06 11 22 33 44", token: "demo-agent-laetitia", property_ids: ["p1", "p2", "p3"], departments: ["69", "42", "01"] },
+    { id: "c2", name: "Sophie Martin", phone: "06 55 66 77 88", token: "demo-agent-sophie", property_ids: ["p3", "p4"], departments: ["69"] },
   ];
   const base = { account_id: "acc1", checklist: DEFAULT_CHECKLIST, consumables: DEFAULT_CONSUMABLES, ical_urls: ["https://www.airbnb.fr/calendar/ical/123456.ics?s=demo"], last_sync_at: new Date().toISOString(), last_sync_error: null as string | null };
   const properties: any[] = [
@@ -92,7 +92,7 @@ export function demoTransport(role: "admin" | "cleaner"): Transport {
   const A: Record<string, (b: any) => any> = {
     whoami: () => ({ role, name: me ? me.name : acc.owner_name, admin: me ? null : { id: "ad1", is_primary: true }, account: { name: acc.name, owner_name: acc.owner_name, is_owner: acc.is_owner }, emergency: { name: acc.emergency_name, phone: acc.emergency_phone } }),
     my_missions: () => ({ today, missions: sorted(missions.filter((m) => !me || (m.cleaner_id === me.id && me.property_ids.includes(m.property_id)))).map(shape), open_reports: reports.filter((r) => r.status === "nouveau" && (!me || r.cleaner_id === me.id)).length,
-      properties: properties.filter((p) => !me || me.property_ids.includes(p.id)).map((p) => propLite(p.id)) }),
+      properties: properties.filter((p) => !me || me.property_ids.includes(p.id)).map((p) => propLite(p.id)), departments: me?.departments ?? [] }),
     mission_get: (b) => ({ mission: detail(b.id) }),
     mission_start: (b) => { start(find(b.id)); return { mission: detail(b.id) }; },
     checklist_update: (b) => { const m = find(b.id); m.checklist_state = b.state; start(m); return { ok: true }; },
@@ -135,7 +135,8 @@ export function demoTransport(role: "admin" | "cleaner"): Transport {
     cleaner_save: (b) => {
       if (!b.name) throw new Error("Donne le prénom et le nom de l'agent");
       let c = cleaners.find((x) => x.id === b.id);
-      if (c) Object.assign(c, { name: b.name, phone: b.phone }); else { c = { id: uid(), name: b.name, phone: b.phone, token: "demo-" + uid(), property_ids: [] }; cleaners.push(c); }
+      if (c) Object.assign(c, { name: b.name, phone: b.phone }); else { c = { id: uid(), name: b.name, phone: b.phone, token: "demo-" + uid(), property_ids: [], departments: [] }; cleaners.push(c); }
+      if (Array.isArray(b.departments)) c.departments = [...b.departments].sort();
       if (Array.isArray(b.property_ids)) {
         const removed = c.property_ids.filter((p: string) => !b.property_ids.includes(p));
         missions.forEach((m) => { if (m.cleaner_id === c!.id && removed.includes(m.property_id) && m.status === "a_faire" && m.date >= today) m.cleaner_id = null; });

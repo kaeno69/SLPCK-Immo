@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Button, Empty, Field, Icon, Loading, Thumb, useToast } from "@laeti/ui";
-import { DEFAULT_CHECKLIST, DEFAULT_CONSUMABLES, compressImage, DEPARTEMENTS_PROPOSES, departement, fdatetime, propDept, pickFiles, slot, type Dashboard, type Property } from "@laeti/core";
-import { DeptTag } from "./Agents";
+import { DEFAULT_CHECKLIST, DEFAULT_CONSUMABLES, compressImage, departement, fdatetime, propDept, pickFiles, slot, type Dashboard, type Property } from "@laeti/core";
+import { DeptPicker, DeptTag } from "../dept";
 import { useApp, useNav } from "../app";
 import { TopBar } from "../shared";
 import { useDash } from "./AdminApp";
@@ -48,10 +48,7 @@ function PropertyFormBody({ d, p }: { d: Dashboard; p?: Property }) {
     notes: p?.notes ?? "", access: p?.access_info ?? "", equipment: p?.equipment ?? "",
     dept: p?.department ?? departement(p?.address) ?? "",
   });
-  // 69, 42, 01 proposés d'office, plus les autres départements déjà utilisés
-  const known = DEPARTEMENTS_PROPOSES.map(([c]) => c);
-  const choices: [string, string][] = [...DEPARTEMENTS_PROPOSES, ...[...new Set(d.properties.map(propDept).filter((x): x is string => !!x && !known.includes(x)))].sort().map((c) => [c, ""] as [string, string])];
-  const [other, setOther] = useState(!!f.dept && !choices.some(([c]) => c === f.dept));
+  const used = d.properties.map(propDept).filter((x): x is string => !!x);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
     setF({ ...f, [k]: e.target.type === "checkbox" ? (e.target as HTMLInputElement).checked : e.target.value });
   const lines = (v: string) => v.split("\n").map((x) => x.trim()).filter(Boolean);
@@ -70,7 +67,7 @@ function PropertyFormBody({ d, p }: { d: Dashboard; p?: Property }) {
 
   return (
     <div className="page">
-      <TopBar title={p ? p.name : "Nouveau logement"} back />
+      <TopBar title={p ? <span className="row gap-s">{p.name}{propDept(p) && <DeptTag d={propDept(p)!} />}</span> : "Nouveau logement"} back />
       {p && (
         <section className="card row" style={{ marginBottom: 12 }}>
           <Thumb url={photo} large />
@@ -90,16 +87,7 @@ function PropertyFormBody({ d, p }: { d: Dashboard; p?: Property }) {
           setF({ ...f, address, dept: f.dept || guess || "" });
         }} placeholder="12 rue Paul Bert, 69003 Lyon" /></Field>
         <div className="field"><span>Département</span>
-          <div className="dept-pick" role="group" aria-label="Département">
-            {choices.map(([c, label]) => (
-              <button key={c} type="button" aria-pressed={!other && f.dept === c} onClick={() => { setOther(false); setF({ ...f, dept: f.dept === c && !other ? "" : c }); }}>
-                <b>{c}</b>{label && <small>{label}</small>}
-              </button>
-            ))}
-            <button type="button" aria-pressed={other} onClick={() => { setOther(true); setF({ ...f, dept: "" }); }}><b>Autre</b></button>
-          </div>
-          {other && <input style={{ marginTop: 8, maxWidth: 160 }} value={f.dept} maxLength={3} inputMode="numeric" placeholder="Ex. : 38" aria-label="Autre département"
-            onChange={(e) => setF({ ...f, dept: e.target.value.toUpperCase().replace(/[^0-9AB]/g, "") })} />}
+          <DeptPicker value={f.dept ? [f.dept] : []} onChange={(v) => setF({ ...f, dept: v[0] ?? "" })} extra={used} />
           <small>Il s'affiche en tag sur le logement et sur les agents qui y sont attribués, et sert à trier les logements dans leur fiche.</small>
         </div>
         <Field label="Liens de calendrier iCal" hint={<>Un lien par ligne. Airbnb : Annonces › le logement › Disponibilités › Connecter des calendriers › Exporter. Booking : Tarifs et disponibilités › Synchroniser les calendriers.</>}>

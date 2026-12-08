@@ -1,7 +1,8 @@
 import React, { useState } from "react";
 import { Avatar, Icon, Thumb, useToast } from "@laeti/ui";
 import { propDept, departements, local, pickFiles, squareImage } from "@laeti/core";
-import { DeptTag } from "../admin/Agents";
+import { DeptTag } from "../dept";
+import { useMine } from "./AgentApp";
 import { useProps } from "./Reports";
 import { useApp } from "../app";
 import { SettingsCards, TopBar } from "../shared";
@@ -12,6 +13,8 @@ export function Profile() {
   const toast = useToast();
   const [avatar, setAvatar] = useState(local.get("laeti_avatar", ""));
   const props = useProps();
+  const { data: mine } = useMine();
+  const myDepts = mine?.departments?.length ? mine.departments : props ? departements(props) : [];
   return (
     <div className="page">
       <TopBar title="Profil" />
@@ -25,7 +28,7 @@ export function Profile() {
           <span className="avatar-edit"><Icon name="cam" size={16} /></span>
         </button>
         <div className="grow"><div className="t-title">{me.name}</div><div className="t-sub">{me.account.name}</div>
-          {props && <div className="row gap-s wrap" style={{ marginTop: 6 }}>{departements(props).map((d) => <DeptTag key={d} d={d} />)}</div>}</div>
+          {myDepts.length > 0 && <div className="row gap-s wrap" style={{ marginTop: 6 }}>{myDepts.map((d) => <DeptTag key={d} d={d} />)}</div>}</div>
       </section>
       {props && (
         <section style={{ marginBottom: 18 }}>
