@@ -1,0 +1,5 @@
+# Extrait de configuration Supabase CLI.
+# L'API s'identifie par lien d'accès (jeton), pas par un compte Supabase :
+# la vérification JWT est donc désactivée pour cette fonction.
+[functions.api]
+verify_jwt = false

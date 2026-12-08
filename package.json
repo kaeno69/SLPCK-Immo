@@ -1,0 +1,14 @@
+{
+  "name": "laeti",
+  "private": true,
+  "description": "My Laeti \u00b7 applications de gestion d'appartements",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @laeti/menage",
+    "build": "npm run build -w @laeti/menage",
+    "typecheck": "tsc -p apps/menage"
+  }
+}

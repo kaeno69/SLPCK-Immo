@@ -1,0 +1,20 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "types": [
+      "vite/client"
+    ],
+    "paths": {
+      "@laeti/core": [
+        "../../packages/core/src"
+      ],
+      "@laeti/ui": [
+        "../../packages/ui/src"
+      ]
+    }
+  },
+  "include": [
+    "src",
+    "../../packages/*/src"
+  ]
+}

@@ -1,0 +1,109 @@
+import React, { useState } from "react";
+import { Button, Empty, Field, Icon, Loading, Thumb, useToast } from "@laeti/ui";
+import { DEFAULT_CHECKLIST, DEFAULT_CONSUMABLES, compressImage, fdatetime, pickFiles, slot, type Dashboard, type Property } from "@laeti/core";
+import { useApp, useNav } from "../app";
+import { TopBar } from "../shared";
+import { useDash } from "./AdminApp";
+
+export function Properties() {
+  const nav = useNav();
+  const { data, error } = useDash();
+  if (error && !data) return <div className="page wide"><Empty title="Logements indisponibles">{error}</Empty></div>;
+  if (!data) return <div className="page wide"><TopBar title="Logements" /><Loading /></div>;
+  return (
+    <div className="page wide">
+      <TopBar title="Logements" right={<Button variant="primary" icon="plus" onClick={() => nav.push({ type: "property" })}>Logement</Button>} />
+      {data.properties.length ? <div className="list">{data.properties.map((p) => (
+        <button key={p.id} type="button" className="list-item" onClick={() => nav.push({ type: "property", id: p.id })}>
+          <Thumb url={p.photo_url} />
+          <div className="grow">
+            <div className="t-h">{p.name}</div>
+            <div className="t-sub">{slot(p.default_start, p.default_end)} · {data.cleaners.find((c) => c.id === p.cleaner_id)?.name ?? "Pas d'agent attitré"}</div>
+            <div className="t-muted">{p.ical_urls.length ? `${p.ical_urls.length} calendrier${p.ical_urls.length > 1 ? "s" : ""} · ${p.last_sync_at ? "synchro " + fdatetime(p.last_sync_at) : "jamais synchronisé"}` : "Pas de calendrier : missions ajoutées à la main"}</div>
+            {p.last_sync_error && <div className="t-small" style={{ color: "var(--danger)", fontWeight: 700 }}>{p.last_sync_error}</div>}
+          </div>
+          <Icon name="chevron" size={18} />
+        </button>
+      ))}</div> : <Empty title="Aucun logement" action={<Button variant="primary" onClick={() => nav.push({ type: "property" })}>Ajouter un logement</Button>}>Ajoute ton premier logement avec son lien de calendrier.</Empty>}
+    </div>
+  );
+}
+
+export function PropertyForm({ id }: { id?: string }) {
+  const { data } = useDash();
+  if (!data) return <div className="page"><TopBar title="Logement" back /><Loading /></div>;
+  return <PropertyFormBody key={id ?? "new"} d={data} p={data.properties.find((x) => x.id === id)} />;
+}
+
+function PropertyFormBody({ d, p }: { d: Dashboard; p?: Property }) {
+  const { api, invalidate } = useApp();
+  const nav = useNav();
+  const toast = useToast();
+  const [photo, setPhoto] = useState(p?.photo_url ?? null);
+  const [f, setF] = useState({
+    name: p?.name ?? "", address: p?.address ?? "", ical: (p?.ical_urls ?? []).join("\n"),
+    start: p?.default_start ?? "10:00", end: p?.default_end ?? "16:00", cleaner: p ? p.cleaner_id ?? "" : d.cleaners[0]?.id ?? "",
+    apply: true, checklist: (p?.checklist ?? DEFAULT_CHECKLIST).join("\n"), consumables: (p?.consumables ?? DEFAULT_CONSUMABLES).join("\n"),
+    notes: p?.notes ?? "", access: p?.access_info ?? "", equipment: p?.equipment ?? "",
+  });
+  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
+    setF({ ...f, [k]: e.target.type === "checkbox" ? (e.target as HTMLInputElement).checked : e.target.value });
+  const lines = (v: string) => v.split("\n").map((x) => x.trim()).filter(Boolean);
+
+  const save = async () => {
+    const r = await api.call("property_save", {
+      id: p?.id, name: f.name.trim(), address: f.address.trim(), ical_urls: lines(f.ical), default_start: f.start, default_end: f.end,
+      cleaner_id: f.cleaner, apply_cleaner: f.apply, checklist: lines(f.checklist), consumables: lines(f.consumables),
+      notes: f.notes.trim(), access_info: f.access.trim(), equipment: f.equipment.trim(),
+    });
+    if (r.sync?.error) toast(`Logement enregistré, mais le calendrier est illisible : ${r.sync.error}`, true);
+    else toast(r.sync ? `Logement enregistré · ${r.sync.created} ménage${r.sync.created > 1 ? "s" : ""} créé${r.sync.created > 1 ? "s" : ""}` : "Logement enregistré");
+    invalidate(); nav.back();
+  };
+  const stock = Object.entries(p?.stock ?? {});
+
+  return (
+    <div className="page">
+      <TopBar title={p ? p.name : "Nouveau logement"} back />
+      {p && (
+        <section className="card row" style={{ marginBottom: 12 }}>
+          <Thumb url={photo} large />
+          <div className="grow"><b>Photo du logement</b><div className="t-muted">Elle aide l'agent à reconnaître le logement.</div>
+            <Button size="sm" icon="cam" style={{ marginTop: 8 }} onClick={async () => {
+              const [file] = await pickFiles(false); if (!file) return;
+              const data = await compressImage(file);
+              await api.call("property_photo", { id: p.id, data }); setPhoto(data); invalidate(); toast("Photo enregistrée");
+            }}>{photo ? "Changer" : "Ajouter"}</Button></div>
+        </section>
+      )}
+      <section className="card">
+        <h3 className="t-h" style={{ marginBottom: 12 }}>Le logement</h3>
+        <Field label="Nom"><input value={f.name} onChange={set("name")} placeholder="Ex. : T2 rue du 1er Mai" /></Field>
+        <Field label="Adresse (visible par l'agent)"><input value={f.address} onChange={set("address")} placeholder="12 rue du 1er Mai, 76500 Elbeuf" /></Field>
+        <Field label="Liens de calendrier iCal" hint={<>Un lien par ligne. Airbnb : Annonces › le logement › Disponibilités › Connecter des calendriers › Exporter. Booking : Tarifs et disponibilités › Synchroniser les calendriers.</>}>
+          <textarea value={f.ical} onChange={set("ical")} placeholder="https://www.airbnb.fr/calendar/ical/123456.ics?s=…" /></Field>
+      </section>
+      <section className="card">
+        <h3 className="t-h" style={{ marginBottom: 12 }}>Ménages</h3>
+        <div className="grid-2"><Field label="Ménage de"><input type="time" value={f.start} onChange={set("start")} /></Field><Field label="à"><input type="time" value={f.end} onChange={set("end")} /></Field></div>
+        <Field label="Agent attitré"><select value={f.cleaner} onChange={set("cleaner")}><option value="">Aucun</option>{d.cleaners.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
+        {p && <label className="check"><input type="checkbox" checked={f.apply} onChange={set("apply")} /><span>Appliquer l'agent et l'horaire aux ménages à venir déjà créés</span></label>}
+        <Field label="Checklist" hint="Une tâche par ligne. Commence une ligne par # pour créer une pièce (ex. « # Cuisine ») : checklist et photos seront rangées par pièce.">
+          <textarea style={{ minHeight: 240 }} value={f.checklist} onChange={set("checklist")} /></Field>
+        <Field label="Consommables à surveiller (un par ligne)"><textarea style={{ minHeight: 140 }} value={f.consumables} onChange={set("consumables")} /></Field>
+      </section>
+      <section className="card">
+        <h3 className="t-h" style={{ marginBottom: 12 }}>Pour l'agent</h3>
+        <Field label="Consignes"><textarea value={f.notes} onChange={set("notes")} placeholder="Local poubelles, où ranger le linge sale, points d'attention…" /></Field>
+        <Field label="Accès et code"><textarea value={f.access} onChange={set("access")} placeholder="Code de la boîte à clés, digicode, étage, place de parking…" /></Field>
+        <Field label="Équipements"><textarea value={f.equipment} onChange={set("equipment")} placeholder="Aspirateur dans le placard de l'entrée, produits sous l'évier…" /></Field>
+        {stock.length > 0 && <div className="field"><span>Stock déclaré par l'agent</span><div className="t-sub">{stock.map(([k, v], i) => <span key={k} style={v <= 2 ? { color: "var(--danger)", fontWeight: 700 } : undefined}>{i ? " · " : ""}{k} : {v}</span>)}</div></div>}
+      </section>
+      <Button variant="primary" size="lg" block style={{ marginTop: 14 }} onClick={save}>{f.ical.trim() ? "Enregistrer et synchroniser" : "Enregistrer"}</Button>
+      {p && <Button variant="danger" block style={{ marginTop: 8 }} onClick={async () => {
+        if (!confirm("Retirer ce logement ? Ses ménages à venir sont annulés, l'historique reste dans le récap.")) return;
+        await api.call("property_delete", { id: p.id }); invalidate(); toast("Logement retiré"); nav.back();
+      }}>Retirer ce logement</Button>}
+    </div>
+  );
+}

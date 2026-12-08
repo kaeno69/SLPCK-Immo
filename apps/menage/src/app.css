@@ -1,0 +1,86 @@
+/* Styles propres à l'appli Ménage (le reste vient de @laeti/ui). */
+
+/* ---------- calendrier mensuel */
+.cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
+.cal-dow { font-size: 12px; color: var(--ink-3); padding: 4px 0; font-weight: 700; }
+.cal-d { aspect-ratio: 1; border-radius: 10px; border: 1.5px solid transparent; background: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; cursor: pointer; font-size: 15px; font-variant-numeric: tabular-nums; color: var(--ink); }
+.cal-d.today { border-color: var(--brand); color: var(--brand-text); font-weight: 700; }
+.cal-d.sel { background: var(--ink); color: var(--paper); }
+.cal-dots { display: flex; gap: 2px; height: 6px; }
+.cal-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--amber); }
+.cal-dots i.en_cours { background: var(--blue); }
+.cal-dots i.terminee, .cal-dots i.validee { background: var(--ok); }
+.cal-dots i.annulee { background: var(--ink-3); }
+.cal-d.sel .cal-dots i { background: var(--paper); }
+
+/* ---------- date en marge (liste des missions) */
+.mday { width: 42px; flex: none; text-align: center; color: var(--ink-3); font-size: 12.5px; padding-top: 8px; text-transform: capitalize; }
+.mday b { display: block; font-family: var(--f-display); font-size: 21px; color: var(--ink); line-height: 1.1; }
+
+/* ---------- étapes d'une mission (vraie séquence : numérotée) */
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.step { width: 100%; display: flex; align-items: center; gap: 12px; padding: 13px 14px; border-radius: var(--r-card); border: 1px solid var(--line); background: var(--surface); text-align: left; cursor: pointer; color: inherit; }
+.step:disabled { opacity: .5; cursor: default; }
+.step > svg { width: 18px; height: 18px; color: var(--ink-3); flex: none; }
+.step-n { width: 32px; height: 32px; border-radius: 50%; border: 1.5px solid var(--line); display: flex; align-items: center; justify-content: center; font-family: var(--f-display); font-weight: 700; flex: none; color: var(--ink-2); }
+.step-n svg { width: 18px; height: 18px; }
+.step.ok .step-n { background: var(--ok-soft); border-color: transparent; color: var(--ok); }
+.step.next { border-color: var(--brand); box-shadow: 0 0 0 1px var(--brand); }
+.step.next .step-n { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); }
+
+.cover { height: 180px; border-radius: var(--r-card); background: var(--sunk) center/cover no-repeat; margin-bottom: 14px; }
+
+/* ---------- checklist par pièce */
+.sticky-progress { position: sticky; top: 0; z-index: 5; background: var(--paper); padding: 8px 0 12px; display: grid; gap: 8px; margin-bottom: 4px; }
+.room { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); margin-bottom: 10px; overflow: hidden; }
+.room-head { width: 100%; display: flex; align-items: center; gap: 12px; padding: 14px 16px; border: 0; background: none; cursor: pointer; text-align: left; color: inherit; font-size: 16px; }
+.room-head > svg:first-child { color: var(--brand-text); }
+.room-head .chev { color: var(--ink-3); transition: transform .2s; }
+.room-head[aria-expanded="true"] .chev { transform: rotate(180deg); }
+.room-body { padding: 0 16px 6px; border-top: 1px solid var(--line); }
+.room-body .check + .check { border-top: 1px solid var(--line); }
+
+/* ---------- photos par pièce */
+.rooms { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+.room-shot { position: relative; aspect-ratio: 1.1; border-radius: var(--r-card); border: 0; padding: 0; background: var(--sunk) center/cover no-repeat; cursor: pointer; overflow: hidden; display: flex; align-items: center; justify-content: center; color: #fff; }
+.room-shot.empty { background: var(--surface); border: 1.5px dashed var(--ink-3); color: var(--brand-text); }
+.room-shot .cam { width: 50px; height: 50px; border-radius: 50%; background: rgba(0, 0, 0, .45); display: flex; align-items: center; justify-content: center; }
+.room-shot.empty .cam { background: var(--brand-soft); }
+.room-shot .cam svg { width: 25px; height: 25px; }
+.room-shot .count { position: absolute; top: 8px; right: 8px; background: rgba(0, 0, 0, .6); border-radius: 9px; padding: 1px 8px; font-size: 12.5px; font-weight: 700; }
+.room-label { position: absolute; left: 0; right: 0; bottom: 0; padding: 18px 10px 8px; font-weight: 700; font-size: 14.5px; text-align: left; background: linear-gradient(transparent, rgba(0, 0, 0, .55)); }
+.room-shot.empty .room-label { background: none; color: var(--ink); }
+
+/* ---------- compteur de stock */
+.stepper { display: flex; align-items: center; gap: 4px; }
+.stepper b { min-width: 28px; text-align: center; font-size: 17px; }
+.stepper button { width: 40px; height: 40px; border-radius: 10px; border: 1.5px solid var(--line); background: var(--surface); font-size: 21px; line-height: 1; cursor: pointer; color: var(--brand-text); font-weight: 700; }
+
+/* ---------- gestionnaire */
+.stats-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.stats-4 .stat b { font-size: 24px; }
+.mission-grid { display: grid; gap: 10px; }
+.mission-grid .keytag + .keytag { margin-top: 0; }
+@media (min-width: 720px) { .mission-grid { grid-template-columns: 1fr 1fr; } }
+.settings-grid { display: grid; gap: 10px; }
+@media (min-width: 980px) { .settings-grid { grid-template-columns: 1fr 1fr; align-items: start; } }
+@media (max-width: 420px) { .stats-4 { grid-template-columns: 1fr 1fr; } }
+
+.avatar-edit { position: absolute; right: -2px; bottom: -2px; width: 28px; height: 28px; border-radius: 50%; background: var(--surface); border: 1px solid var(--line); color: var(--ink); display: flex; align-items: center; justify-content: center; }
+
+/* ---------- écran d'accueil (une fois par session) */
+.welcome { min-height: 100vh; min-height: 100dvh; display: flex; align-items: center; justify-content: center; background: var(--brand); color: var(--brand-ink);
+  padding: calc(24px + env(safe-area-inset-top)) 26px calc(24px + env(safe-area-inset-bottom)); }
+[data-theme="dark"] .welcome { background: #0E2A21; color: #E6EEEA; }
+.welcome-in { width: 100%; max-width: 380px; }
+.welcome-tag { width: 64px; height: 92px; border-radius: 30px 30px 14px 14px; border: 2.5px solid currentColor; position: relative; margin-bottom: 26px; transform: rotate(-8deg); animation: swing 1.4s cubic-bezier(.3,.7,.4,1) both; transform-origin: 50% 0; }
+.welcome-tag span { position: absolute; top: 12px; left: 50%; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; border: 2.5px solid currentColor; }
+@keyframes swing { 0% { transform: rotate(14deg); } 45% { transform: rotate(-12deg); } 75% { transform: rotate(-5deg); } 100% { transform: rotate(-8deg); } }
+.welcome-name { font-family: var(--f-display); font-size: 64px; font-weight: 700; letter-spacing: -.045em; line-height: .92; margin: 0; }
+.welcome-line { font-size: 18px; opacity: .85; margin: 14px 0 44px; max-width: 30ch; }
+.welcome-hi { font-family: var(--f-display); font-size: 24px; font-weight: 650; margin: 0 0 16px; }
+.welcome-go { background: var(--brand-ink) !important; color: var(--brand) !important; border: 0 !important; }
+[data-theme="dark"] .welcome-go { background: #7ED0AE !important; color: #0D2A20 !important; }
+
+.demo-flag { position: fixed; top: 0; left: 50%; transform: translateX(-50%); border-radius: 0 0 8px 8px !important; z-index: 60; background: var(--amber); color: #fff; font-weight: 700; font-size: 12px; padding: 3px 10px; border-radius: 99px; pointer-events: none; }
+[data-theme="dark"] .demo-flag { color: #1b1203; }
