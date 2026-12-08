@@ -30,6 +30,8 @@ export interface PropertyInfo {
   id: string;
   name: string;
   address: string;
+  /** Département choisi (69, 42, 01…) ; à défaut, déduit du code postal */
+  department?: string | null;
   photo_url: string | null;
   checklist: string[];
   consumables: string[];

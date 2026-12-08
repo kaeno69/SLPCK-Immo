@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Avatar, Button, Empty, Field, Icon, Loading, useToast } from "@laeti/ui";
-import { departement, departements, firstName, waPhone, type Cleaner, type Property } from "@laeti/core";
+import { propDept, departements, firstName, waPhone, type Cleaner, type Property } from "@laeti/core";
 import { useApp, useNav } from "../app";
 import { TopBar, copy } from "../shared";
 import { useDash } from "./AdminApp";
@@ -86,7 +86,7 @@ function AgentFormBody({ c, properties }: { c?: Cleaner; properties: Property[] 
   const toggle = (pid: string) => setIds((l) => (l.includes(pid) ? l.filter((x) => x !== pid) : [...l, pid]));
   const removed = (c?.property_ids ?? []).filter((p) => !ids.includes(p));
   // Logements regroupés par département
-  const groups = [...new Set(properties.map((p) => departement(p.address) ?? "—"))].sort().map((d) => [d, properties.filter((p) => (departement(p.address) ?? "—") === d)] as const);
+  const groups = [...new Set(properties.map((p) => propDept(p) ?? "—"))].sort().map((d) => [d, properties.filter((p) => (propDept(p) ?? "—") === d)] as const);
   return (
     <div className="page">
       <TopBar title={c ? "Modifier l'agent" : "Nouvel agent"} back />

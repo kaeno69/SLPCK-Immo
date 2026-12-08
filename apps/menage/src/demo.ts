@@ -21,12 +21,12 @@ export function demoTransport(role: "admin" | "cleaner"): Transport {
   ];
   const base = { account_id: "acc1", checklist: DEFAULT_CHECKLIST, consumables: DEFAULT_CONSUMABLES, ical_urls: ["https://www.airbnb.fr/calendar/ical/123456.ics?s=demo"], last_sync_at: new Date().toISOString(), last_sync_error: null as string | null };
   const properties: any[] = [
-    { ...base, id: "p1", name: "T2 rue du 1er Mai", address: "12 rue Paul Bert, 69003 Lyon", photo_url: photoOf(150, "T2 rue du 1er Mai"), default_start: "11:00", default_end: "14:00", cleaner_id: "c1",
+    { ...base, id: "p1", name: "T2 rue du 1er Mai", address: "12 rue Paul Bert, 69003 Lyon", department: "69", photo_url: photoOf(150, "T2 rue du 1er Mai"), default_start: "11:00", default_end: "14:00", cleaner_id: "c1",
       notes: "Linge sale dans le grand sac bleu de l'entrée.\nLocal poubelles au fond de la cour, à droite.", access_info: "Boîte à clés à gauche de la porte : code 2580.\nDigicode immeuble : B4712. 2e étage, porte de droite.", equipment: "Aspirateur et serpillière dans le placard de l'entrée.\nProduits sous l'évier.", stock: { "Papier toilette": 6, "Sacs poubelle": 2, "Éponges": 1, "Café / thé": 4, "Draps": 3, "Serviettes de bain": 5 } },
-    { ...base, id: "p2", name: "Studio Jean-Jaurès", address: "4 place Jean-Jaurès, 42000 Saint-Étienne", photo_url: photoOf(30, "Studio Jean-Jaurès"), default_start: "10:30", default_end: "12:30", cleaner_id: "c1",
+    { ...base, id: "p2", name: "Studio Jean-Jaurès", address: "4 place Jean-Jaurès, 42000 Saint-Étienne", department: "42", photo_url: photoOf(30, "Studio Jean-Jaurès"), default_start: "10:30", default_end: "12:30", cleaner_id: "c1",
       notes: "Bien aérer : odeur de friture si la fenêtre reste fermée.", access_info: "Clés chez le caviste en bas (ouvert dès 9h30).", equipment: "", stock: { "Papier toilette": 2, "Lessive": 1 } },
-    { ...base, id: "p3", name: "Maison des Écluses", address: "8 quai des Écluses, 01000 Bourg-en-Bresse", photo_url: null, default_start: "10:00", default_end: "15:00", cleaner_id: "c2", ical_urls: [], notes: "", access_info: "Portail : 0409#", equipment: "Lave-linge dans le garage.", stock: {} },
-    { ...base, id: "p4", name: "Duplex Croix-Rousse", address: "21 montée de la Grande-Côte, 69001 Lyon", photo_url: null, default_start: "10:00", default_end: "13:00", cleaner_id: "c2", ical_urls: [], notes: "", access_info: "", equipment: "", stock: {} },
+    { ...base, id: "p3", name: "Maison des Écluses", address: "8 quai des Écluses, 01000 Bourg-en-Bresse", department: "01", photo_url: null, default_start: "10:00", default_end: "15:00", cleaner_id: "c2", ical_urls: [], notes: "", access_info: "Portail : 0409#", equipment: "Lave-linge dans le garage.", stock: {} },
+    { ...base, id: "p4", name: "Duplex Croix-Rousse", address: "21 montée de la Grande-Côte, 69001 Lyon", department: "69", photo_url: null, default_start: "10:00", default_end: "13:00", cleaner_id: "c2", ical_urls: [], notes: "", access_info: "", equipment: "", stock: {} },
   ];
   const M = (o: any) => ({
     id: uid(), cleaner_id: "c1", status: "a_faire", kind: "menage", title: null, description: "", checklist: [], checklist_state: {}, require_photo: true,
@@ -124,7 +124,7 @@ export function demoTransport(role: "admin" | "cleaner"): Transport {
     report_update: (b) => { reports.find((r) => r.id === b.id).status = b.status; return { ok: true }; },
     property_save: (b) => {
       if (!b.name) throw new Error("Donne un nom au logement");
-      const row = { name: b.name, address: b.address, ical_urls: b.ical_urls, default_start: b.default_start, default_end: b.default_end, cleaner_id: b.cleaner_id || null, checklist: b.checklist, consumables: b.consumables, notes: b.notes, access_info: b.access_info, equipment: b.equipment };
+      const row = { name: b.name, address: b.address, department: b.department || null, ical_urls: b.ical_urls, default_start: b.default_start, default_end: b.default_end, cleaner_id: b.cleaner_id || null, checklist: b.checklist, consumables: b.consumables, notes: b.notes, access_info: b.access_info, equipment: b.equipment };
       let p = properties.find((x) => x.id === b.id);
       if (p) Object.assign(p, row); else { p = { ...base, ...row, id: uid(), photo_url: null, stock: {} }; properties.push(p); }
       const ag = cleaners.find((x) => x.id === row.cleaner_id); if (ag && !ag.property_ids.includes(p.id)) ag.property_ids.push(p.id);

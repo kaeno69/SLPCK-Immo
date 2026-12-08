@@ -59,6 +59,10 @@ export function departement(address?: string | null): string | null {
   if (cp.startsWith("20")) return +cp < 20200 ? "2A" : "2B";
   return cp.slice(0, 2);
 }
+/** Département d'un logement : celui choisi dans sa fiche, sinon celui du code postal */
+export const propDept = (p: { department?: string | null; address?: string | null }) => p.department || departement(p.address);
 /** Départements distincts d'une liste de logements, triés */
-export const departements = (props: { address?: string | null }[]) =>
-  [...new Set(props.map((p) => departement(p.address)).filter((d): d is string => !!d))].sort();
+export const departements = (props: { department?: string | null; address?: string | null }[]) =>
+  [...new Set(props.map(propDept).filter((d): d is string => !!d))].sort();
+/** Départements proposés d'office dans la fiche d'un logement */
+export const DEPARTEMENTS_PROPOSES: [string, string][] = [["69", "Rhône"], ["42", "Loire"], ["01", "Ain"]];

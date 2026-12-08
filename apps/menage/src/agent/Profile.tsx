@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Avatar, Icon, Thumb, useToast } from "@laeti/ui";
-import { departement, departements, local, pickFiles, squareImage } from "@laeti/core";
+import { propDept, departements, local, pickFiles, squareImage } from "@laeti/core";
 import { DeptTag } from "../admin/Agents";
 import { useProps } from "./Reports";
 import { useApp } from "../app";
@@ -33,7 +33,7 @@ export function Profile() {
           {props.length ? <div className="list">{props.map((p) => (
             <div key={p.id} className="list-item" style={{ cursor: "default" }}>
               <Thumb url={p.photo_url} />
-              <div className="grow"><div className="row gap-s"><b>{p.name}</b>{departement(p.address) && <DeptTag d={departement(p.address)!} />}</div><div className="t-muted">{p.address}</div></div>
+              <div className="grow"><div className="row gap-s"><b>{p.name}</b>{propDept(p) && <DeptTag d={propDept(p)!} />}</div><div className="t-muted">{p.address}</div></div>
             </div>
           ))}</div> : <div className="card flat"><span className="t-sub">Aucun logement ne t'est attribué pour l'instant. Demande à ton gestionnaire.</span></div>}
         </section>
