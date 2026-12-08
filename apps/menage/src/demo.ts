@@ -72,6 +72,10 @@ export function demoTransport(role: "admin" | "cleaner"): Transport {
     { id: "acc2", name: "Conciergerie du Port", owner_name: "Julie", contact: "06 98 76 54 32", notes: "Essai gratuit jusqu'au 31 janvier.", is_owner: false, active: true, created_at: "2026-10-14T10:00:00Z", admin_token: "demo-client-port" },
   ];
   const me = role === "cleaner" ? cleaners[0] : null;
+  const admins = [
+    { id: "ad1", name: "Matthis", contact: "", is_primary: true, created_at: "2026-03-02T10:00:00Z", token: "demo-admin" },
+    { id: "ad2", name: "Camille Roux", contact: "06 44 55 66 77", is_primary: false, created_at: "2026-11-20T10:00:00Z", token: "demo-admin-camille" },
+  ];
 
   const propLite = (id: string) => { const p = properties.find((x) => x.id === id); if (!p) return null; const { ical_urls, default_start, default_end, cleaner_id, last_sync_at, last_sync_error, account_id, ...lite } = p; return lite; };
   const shape = (m: any) => {
@@ -86,7 +90,7 @@ export function demoTransport(role: "admin" | "cleaner"): Transport {
   const start = (m: any) => { if (m.status === "a_faire") { m.status = "en_cours"; m.started_at ??= new Date().toISOString(); } };
 
   const A: Record<string, (b: any) => any> = {
-    whoami: () => ({ role, name: me ? me.name : acc.owner_name, account: { name: acc.name, owner_name: acc.owner_name, is_owner: acc.is_owner }, emergency: { name: acc.emergency_name, phone: acc.emergency_phone } }),
+    whoami: () => ({ role, name: me ? me.name : acc.owner_name, admin: me ? null : { id: "ad1", is_primary: true }, account: { name: acc.name, owner_name: acc.owner_name, is_owner: acc.is_owner }, emergency: { name: acc.emergency_name, phone: acc.emergency_phone } }),
     my_missions: () => ({ today, missions: sorted(missions.filter((m) => !me || (m.cleaner_id === me.id && me.property_ids.includes(m.property_id)))).map(shape), open_reports: reports.filter((r) => r.status === "nouveau" && (!me || r.cleaner_id === me.id)).length,
       properties: properties.filter((p) => !me || me.property_ids.includes(p.id)).map((p) => propLite(p.id)) }),
     mission_get: (b) => ({ mission: detail(b.id) }),
@@ -143,6 +147,10 @@ export function demoTransport(role: "admin" | "cleaner"): Transport {
     cleaner_delete: (b) => { cleaners.splice(cleaners.findIndex((c) => c.id === b.id), 1); return { ok: true }; },
     cleaner_new_link: (b) => { const c = cleaners.find((x) => x.id === b.id)!; c.token = "demo-" + uid(); return { token: c.token }; },
     settings_save: (b) => { if ("name" in b) acc.name = b.name; if ("owner_name" in b) acc.owner_name = b.owner_name; if ("emergency_name" in b) acc.emergency_name = b.emergency_name; if ("emergency_phone" in b) acc.emergency_phone = b.emergency_phone; return { ok: true }; },
+    admins_list: () => ({ can_manage: true, admins: admins.map((a) => ({ ...a, me: a.id === "ad1" })) }),
+    admin_save: (b) => { if (!b.name) throw new Error("Donne le prénom et le nom de l'administrateur"); const a = admins.find((x) => x.id === b.id); if (a) Object.assign(a, { name: b.name, contact: b.contact }); else admins.push({ id: uid(), name: b.name, contact: b.contact ?? "", is_primary: false, created_at: new Date().toISOString(), token: "demo-" + uid() }); return { ok: true }; },
+    admin_delete: (b) => { const i = admins.findIndex((x) => x.id === b.id); if (admins[i]?.is_primary) throw new Error("L'administrateur principal ne peut pas être retiré"); admins.splice(i, 1); return { ok: true }; },
+    admin_new_link: (b) => { const a = admins.find((x) => x.id === (b.id ?? "ad1"))!; a.token = "demo-" + uid(); return { token: a.token }; },
     accounts_list: () => ({ accounts: accounts.map((a) => ({ ...a, n_props: a.id === "acc1" ? properties.length : 2, n_agents: a.id === "acc1" ? cleaners.length : 1, n_missions_30j: a.id === "acc1" ? missions.length : 7 })) }),
     account_save: (b) => { const a = accounts.find((x) => x.id === b.id); if (a && "active" in b) a.active = b.active; else if (a) Object.assign(a, b); else accounts.push({ id: uid(), name: b.name, owner_name: b.owner_name, contact: b.contact, notes: b.notes, is_owner: false, active: true, created_at: new Date().toISOString(), admin_token: "demo-" + uid() }); return { ok: true }; },
     account_new_link: (b) => { accounts.find((x) => x.id === b.id)!.admin_token = "demo-" + uid(); return { ok: true }; },

@@ -9,7 +9,7 @@ import { AdminReports } from "./Reports";
 import { Properties, PropertyForm } from "./Properties";
 import { Agents, AgentForm } from "./Agents";
 import { Recap } from "./Recap";
-import { Settings, Accounts, AccountForm } from "./Settings";
+import { Settings, Accounts, AccountForm, Admins, AdminForm } from "./Settings";
 
 export const useDash = () => useData<Dashboard>("dash", (api) => api.call("dashboard"));
 
@@ -24,6 +24,8 @@ export function AdminApp() {
   else if (v?.type === "property") screen = <PropertyForm id={v.id} />;
   else if (v?.type === "agent") screen = <AgentForm id={v.id} />;
   else if (v?.type === "accounts") screen = <Accounts />;
+  else if (v?.type === "admins") screen = <Admins />;
+  else if (v?.type === "adminForm") screen = <AdminForm id={v.id} />;
   else if (v?.type === "account") screen = <AccountForm id={v.id} />;
   else screen = { planning: <AdminPlanning />, reports: <AdminReports />, properties: <Properties />, agents: <Agents />, recap: <Recap />, settings: <Settings /> }[nav.tab] ?? <AdminPlanning />;
 

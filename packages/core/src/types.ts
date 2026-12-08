@@ -10,6 +10,20 @@ export interface Whoami {
   name: string;
   account: { name: string; owner_name: string; is_owner: boolean };
   emergency: { name: string; phone: string };
+  /** Administrateur connecté (gestionnaire) ; principal = peut gérer les autres administrateurs */
+  admin?: { id: string | null; is_primary: boolean } | null;
+}
+
+export interface AdminUser {
+  id: string;
+  name: string;
+  contact: string;
+  is_primary: boolean;
+  created_at: string;
+  /** C'est l'administrateur connecté */
+  me: boolean;
+  /** Lien d'accès (visible par l'administrateur principal, et chacun pour le sien) */
+  token: string | null;
 }
 
 export interface PropertyInfo {
