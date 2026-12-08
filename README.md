@@ -1,4 +1,4 @@
-# My Laeti · v2
+# SLPCK Immo · v1
 
 Nouvelle version de l'application de gestion des ménages, conçue comme le
 **socle d'une famille d'applications** pour gérer vos appartements.
