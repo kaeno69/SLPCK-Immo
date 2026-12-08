@@ -49,6 +49,17 @@ export function demoTransport(role: "admin" | "cleaner"): Transport {
       photos: [{ id: uid(), kind: "apres", room: "Chambre", url: photoOf(200, "Chambre · après") }] }),
     M({ property_id: "p1", date: addDays(today, 4), status: "annulee" }),
   ];
+  // Historique fictif pour le récap : ménages terminés sur les 6 dernières semaines
+  const deltas = [-15, 20, 35, -5, 0, 10, -20, 45, 5, -10, 15, 25, 0, -5, 30, 10, -15, 5, 20, -10, 0, 40];
+  deltas.forEach((dlt, i) => {
+    const prop = ["p1", "p2", "p3"][i % 3], who = i % 3 === 2 ? "c2" : "c1";
+    const date = addDays(today, -6 - i * 2), p = properties.find((x) => x.id === prop);
+    const [h1, m1] = p.default_start.split(":").map(Number), [h2, m2] = p.default_end.split(":").map(Number);
+    const plan = h2 * 60 + m2 - (h1 * 60 + m1), start = new Date(date + "T" + p.default_start + ":00");
+    missions.push(M({ property_id: prop, date, cleaner_id: who, status: i < 3 ? "terminee" : "validee",
+      started_at: start.toISOString(), finished_at: new Date(+start + (plan + dlt) * 60000).toISOString(),
+      ...(i === 7 ? { kind: "speciale", title: "Grand ménage de printemps", source: "manuel" } : {}) }));
+  });
   const reservations: Record<string, string[]> = { p1: [today, addDays(today, 3), addDays(today, 9)], p2: [addDays(today, 1), addDays(today, 6)], p3: [addDays(today, 4)] };
   const reports: any[] = [
     { id: uid(), type: "equipement", title: "Mitigeur de la douche qui goutte", comment: "Ça goutte même fermé à fond.", items: [], status: "nouveau", created_at: new Date(Date.now() - 26 * 3600e3).toISOString(), mission_id: null, property_id: "p1", cleaner_id: "c1", photos: [{ id: uid(), url: photoOf(190, "Mitigeur") }] },

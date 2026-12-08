@@ -82,3 +82,67 @@
 .welcome-go { background: var(--lavender) !important; color: var(--white) !important; border: 0 !important; }
 
 .demo-flag { position: fixed; top: 0; left: 50%; transform: translateX(-50%); border-radius: 0 0 8px 8px !important; z-index: 60; background: var(--amber); color: #fff; font-weight: 700; font-size: 12px; padding: 3px 10px; border-radius: 99px; pointer-events: none; }
+
+/* ---------- récap du mois */
+.recap { display: grid; gap: 28px; }
+.recap > * { min-width: 0; }
+.recap-head { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+.recap-kicker { font-size: 14px; font-weight: 500; color: var(--brand-text); }
+.recap-month { margin: 0; font-size: 32px; font-weight: 600; letter-spacing: -.02em; }
+.recap-h2 { margin: 0 0 12px; font-size: 20px; font-weight: 600; }
+.recap-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.recap-kpi { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 20px; }
+.recap-kpi b { display: block; font-size: 40px; font-weight: 600; letter-spacing: -.03em; line-height: 1; font-variant-numeric: tabular-nums; }
+.recap-kpi span { display: block; font-size: 14px; margin-top: 8px; color: var(--ink-2); }
+.recap-kpi.hero { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); }
+.recap-kpi.hero span { color: var(--brand-ink); opacity: .9; }
+.recap-kpi b.warn { color: var(--amber); } .recap-kpi b.ok { color: var(--ok); }
+.recap-agents { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+.recap-agent { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 20px; display: grid; gap: 16px; }
+.recap-av { width: 44px; height: 44px; border-radius: 50%; color: #090813; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 18px; flex: none; }
+.recap-chip { font-size: 14px; font-weight: 600; padding: 4px 10px; border-radius: 999px; }
+.recap-chip.warn { background: var(--amber-soft); color: var(--amber); } .recap-chip.ok { background: var(--ok-soft); color: var(--ok); }
+.recap-cell { background: var(--sunk); border-radius: 14px; padding: 12px 14px; }
+.recap-cell span { display: block; font-size: 13px; color: var(--ink-2); }
+.recap-cell b { font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.recap-bar { position: relative; height: 8px; border-radius: 8px; background: var(--sunk); }
+.recap-bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 8px; max-width: 100%; }
+.recap-bar em { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--ink); }
+.recap-bar.thin { display: block; height: 6px; margin: 6px 0 4px; }
+.recap-bar.thin em { top: -3px; bottom: -3px; }
+.recap-bar i.ok { background: var(--ok); } .recap-bar i.warn { background: var(--amber); } .recap-bar i.bad { background: var(--danger); } .recap-bar i.neutral { background: var(--ink-3); }
+.recap-listhead { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 12px; }
+.recap-week { margin-bottom: 20px; }
+.recap-weekhead { display: flex; align-items: baseline; gap: 10px; margin: 0 4px 8px; }
+.recap-weekhead b { font-size: 16px; font-weight: 600; }
+.recap-weekhead span { font-size: 14px; color: var(--ink-3); }
+.recap-rows { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; overflow: hidden; }
+.recap-row { width: 100%; display: flex; align-items: center; gap: 16px; padding: 14px 18px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.recap-row + .recap-row { border-top: 1px solid var(--line); }
+.recap-row:hover { background: var(--sunk); }
+.recap-date { width: 48px; flex: none; text-align: center; }
+.recap-date span { display: block; font-size: 13px; color: var(--ink-3); }
+.recap-date b { display: block; font-size: 24px; font-weight: 600; line-height: 1.1; }
+.recap-stripe { width: 6px; align-self: stretch; border-radius: 6px; flex: none; }
+.recap-what { display: grid; justify-items: start; min-width: 0; }
+.recap-what b { font-size: 16px; font-weight: 600; }
+.recap-what > span:last-child { font-size: 14px; color: var(--ink-2); }
+.recap-time { width: 200px; flex: none; display: block; }
+.recap-time b { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.recap-diff { font-size: 13px; font-weight: 600; }
+.recap-diff.ok { color: var(--ok); } .recap-diff.warn { color: var(--amber); } .recap-diff.bad { color: var(--danger); } .recap-diff.neutral { color: var(--ink-3); }
+.recap-status { width: 96px; flex: none; text-align: right; }
+.recap-more { width: 100%; height: 52px; border-radius: 14px; border: 1px solid var(--line); background: transparent; color: var(--brand-text); font: inherit; font-weight: 600; cursor: pointer; }
+@media (max-width: 720px) {
+  .recap { gap: 22px; }
+  .recap-month { font-size: 26px; flex: 1; text-align: center; }
+  .recap-head > .btn { order: 3; width: 100%; }
+  .recap-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .recap-kpi { padding: 16px; border-radius: 18px; } .recap-kpi b { font-size: 32px; } .recap-kpi span { font-size: 13px; }
+  .recap-row { gap: 12px; padding: 12px 14px; flex-wrap: wrap; }
+  .recap-date { width: 38px; } .recap-date b { font-size: 20px; }
+  .recap-what { flex: 1 1 140px; } .recap-what b { font-size: 15px; }
+  .recap-time { width: auto; flex: 1 1 100%; padding-left: 62px; order: 5; }
+  .recap-weekhead { flex-direction: column; gap: 2px; }
+  .recap-status { width: auto; }
+}
