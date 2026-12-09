@@ -16,21 +16,21 @@ export function demoTransport(role: "admin" | "cleaner"): Transport {
   const today = toIso(new Date());
   const acc = { id: "acc1", name: "Conciergerie des Écluses", owner_name: "Matthis", is_owner: true, emergency_name: "Matthis", emergency_phone: "06 12 34 56 78" };
   const cleaners = [
-    { id: "c1", name: "Laetitia Moreau", phone: "06 11 22 33 44", token: "demo-agent-laetitia", property_ids: ["p1", "p2", "p3"], departments: ["69", "42", "01"] },
-    { id: "c2", name: "Sophie Martin", phone: "06 55 66 77 88", token: "demo-agent-sophie", property_ids: ["p3", "p4"], departments: ["69"] },
+    { id: "c1", name: "Laetitia Moreau", phone: "06 11 22 33 44", token: "demo-agent-laetitia", property_ids: ["p1", "p2", "p3"], rate_cents: 2000 },
+    { id: "c2", name: "Sophie Martin", phone: "06 55 66 77 88", token: "demo-agent-sophie", property_ids: ["p3", "p4"], rate_cents: 2500 },
   ];
   const base = { account_id: "acc1", checklist: DEFAULT_CHECKLIST, consumables: DEFAULT_CONSUMABLES, ical_urls: ["https://www.airbnb.fr/calendar/ical/123456.ics?s=demo"], last_sync_at: new Date().toISOString(), last_sync_error: null as string | null };
   const properties: any[] = [
-    { ...base, id: "p1", name: "T2 rue du 1er Mai", address: "12 rue Paul Bert, 69003 Lyon", department: "69", photo_url: photoOf(150, "T2 rue du 1er Mai"), default_start: "11:00", default_end: "14:00", cleaner_id: "c1",
+    { ...base, id: "p1", name: "T2 rue du 1er Mai", address: "12 rue Paul Bert, 69003 Lyon", photo_url: photoOf(150, "T2 rue du 1er Mai"), default_start: "11:00", default_end: "14:00", cleaner_id: "c1",
       notes: "Linge sale dans le grand sac bleu de l'entrée.\nLocal poubelles au fond de la cour, à droite.", access_info: "Boîte à clés à gauche de la porte : code 2580.\nDigicode immeuble : B4712. 2e étage, porte de droite.", equipment: "Aspirateur et serpillière dans le placard de l'entrée.\nProduits sous l'évier.", stock: { "Papier toilette": 6, "Sacs poubelle": 2, "Éponges": 1, "Café / thé": 4, "Draps": 3, "Serviettes de bain": 5 } },
-    { ...base, id: "p2", name: "Studio Jean-Jaurès", address: "4 place Jean-Jaurès, 42000 Saint-Étienne", department: "42", photo_url: photoOf(30, "Studio Jean-Jaurès"), default_start: "10:30", default_end: "12:30", cleaner_id: "c1",
+    { ...base, id: "p2", name: "Studio Jean-Jaurès", address: "4 place Jean-Jaurès, 42000 Saint-Étienne", photo_url: photoOf(30, "Studio Jean-Jaurès"), default_start: "10:30", default_end: "12:30", cleaner_id: "c1",
       notes: "Bien aérer : odeur de friture si la fenêtre reste fermée.", access_info: "Clés chez le caviste en bas (ouvert dès 9h30).", equipment: "", stock: { "Papier toilette": 2, "Lessive": 1 } },
-    { ...base, id: "p3", name: "Maison des Écluses", address: "8 quai des Écluses, 01000 Bourg-en-Bresse", department: "01", photo_url: null, default_start: "10:00", default_end: "15:00", cleaner_id: "c2", ical_urls: [], notes: "", access_info: "Portail : 0409#", equipment: "Lave-linge dans le garage.", stock: {} },
-    { ...base, id: "p4", name: "Duplex Croix-Rousse", address: "21 montée de la Grande-Côte, 69001 Lyon", department: "69", photo_url: null, default_start: "10:00", default_end: "13:00", cleaner_id: "c2", ical_urls: [], notes: "", access_info: "", equipment: "", stock: {} },
+    { ...base, id: "p3", name: "Maison des Écluses", address: "8 quai des Écluses, 01000 Bourg-en-Bresse", photo_url: null, default_start: "10:00", default_end: "15:00", cleaner_id: "c2", ical_urls: [], notes: "", access_info: "Portail : 0409#", equipment: "Lave-linge dans le garage.", stock: {} },
+    { ...base, id: "p4", name: "Duplex Croix-Rousse", address: "21 montée de la Grande-Côte, 69001 Lyon", photo_url: null, default_start: "10:00", default_end: "13:00", cleaner_id: "c2", ical_urls: [], notes: "", access_info: "", equipment: "", stock: {} },
   ];
   const M = (o: any) => ({
     id: uid(), cleaner_id: "c1", status: "a_faire", kind: "menage", title: null, description: "", checklist: [], checklist_state: {}, require_photo: true,
-    source: "ical", guest_label: null, comment: "", started_at: null, finished_at: null, photos: [] as any[], ...o,
+    source: "ical", guest_label: null, comment: "", started_at: null, finished_at: null, photos: [] as any[], upsells: [] as any[], ...o,
     start_time: o.start_time ?? properties.find((p) => p.id === o.property_id).default_start, end_time: o.end_time ?? properties.find((p) => p.id === o.property_id).default_end,
   });
   const missions: any[] = [
@@ -72,6 +72,14 @@ export function demoTransport(role: "admin" | "cleaner"): Transport {
     { id: "acc2", name: "Conciergerie du Port", owner_name: "Julie", contact: "06 98 76 54 32", notes: "Essai gratuit jusqu'au 31 janvier.", is_owner: false, active: true, created_at: "2026-10-14T10:00:00Z", admin_token: "demo-client-port" },
   ];
   const me = role === "cleaner" ? cleaners[0] : null;
+  // Comptabilité
+  const monthOf = (iso: string) => iso.slice(0, 7);
+  const prevMonth = (m: string) => { const d = new Date(+m.slice(0, 4), +m.slice(5) - 2, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
+  const entries: any[] = [
+    { id: uid(), cleaner_id: "c1", month: monthOf(today), amount_cents: 4500, label: "Avance : produits ménagers et sacs poubelle", created_by: "Matthis", created_at: new Date(Date.now() - 3 * 86400e3).toISOString() },
+    { id: uid(), cleaner_id: "c2", month: monthOf(today), amount_cents: 3000, label: "Remise des clés un dimanche", created_by: "Matthis", created_at: new Date(Date.now() - 86400e3).toISOString() },
+  ];
+  const payments: any[] = [];
   const admins = [
     { id: "ad1", name: "Matthis", contact: "", is_primary: true, created_at: "2026-03-02T10:00:00Z", token: "demo-admin" },
     { id: "ad2", name: "Camille Roux", contact: "06 44 55 66 77", is_primary: false, created_at: "2026-11-20T10:00:00Z", token: "demo-admin-camille" },
@@ -92,7 +100,7 @@ export function demoTransport(role: "admin" | "cleaner"): Transport {
   const A: Record<string, (b: any) => any> = {
     whoami: () => ({ role, name: me ? me.name : acc.owner_name, admin: me ? null : { id: "ad1", is_primary: true }, account: { name: acc.name, owner_name: acc.owner_name, is_owner: acc.is_owner }, emergency: { name: acc.emergency_name, phone: acc.emergency_phone } }),
     my_missions: () => ({ today, missions: sorted(missions.filter((m) => !me || (m.cleaner_id === me.id && me.property_ids.includes(m.property_id)))).map(shape), open_reports: reports.filter((r) => r.status === "nouveau" && (!me || r.cleaner_id === me.id)).length,
-      properties: properties.filter((p) => !me || me.property_ids.includes(p.id)).map((p) => propLite(p.id)), departments: me?.departments ?? [] }),
+      properties: properties.filter((p) => !me || me.property_ids.includes(p.id)).map((p) => propLite(p.id)) }),
     mission_get: (b) => ({ mission: detail(b.id) }),
     mission_start: (b) => { start(find(b.id)); return { mission: detail(b.id) }; },
     checklist_update: (b) => { const m = find(b.id); m.checklist_state = b.state; start(m); return { ok: true }; },
@@ -124,7 +132,7 @@ export function demoTransport(role: "admin" | "cleaner"): Transport {
     report_update: (b) => { reports.find((r) => r.id === b.id).status = b.status; return { ok: true }; },
     property_save: (b) => {
       if (!b.name) throw new Error("Donne un nom au logement");
-      const row = { name: b.name, address: b.address, department: b.department || null, ical_urls: b.ical_urls, default_start: b.default_start, default_end: b.default_end, cleaner_id: b.cleaner_id || null, checklist: b.checklist, consumables: b.consumables, notes: b.notes, access_info: b.access_info, equipment: b.equipment };
+      const row = { name: b.name, address: b.address, ical_urls: b.ical_urls, default_start: b.default_start, default_end: b.default_end, cleaner_id: b.cleaner_id || null, checklist: b.checklist, consumables: b.consumables, notes: b.notes, access_info: b.access_info, equipment: b.equipment };
       let p = properties.find((x) => x.id === b.id);
       if (p) Object.assign(p, row); else { p = { ...base, ...row, id: uid(), photo_url: null, stock: {} }; properties.push(p); }
       const ag = cleaners.find((x) => x.id === row.cleaner_id); if (ag && !ag.property_ids.includes(p.id)) ag.property_ids.push(p.id);
@@ -134,9 +142,8 @@ export function demoTransport(role: "admin" | "cleaner"): Transport {
     property_photo: (b) => { properties.find((p) => p.id === b.id).photo_url = b.data; return { ok: true }; },
     cleaner_save: (b) => {
       if (!b.name) throw new Error("Donne le prénom et le nom de l'agent");
-      let c = cleaners.find((x) => x.id === b.id);
-      if (c) Object.assign(c, { name: b.name, phone: b.phone }); else { c = { id: uid(), name: b.name, phone: b.phone, token: "demo-" + uid(), property_ids: [], departments: [] }; cleaners.push(c); }
-      if (Array.isArray(b.departments)) c.departments = [...b.departments].sort();
+      let c: any = cleaners.find((x) => x.id === b.id);
+      if (c) Object.assign(c, { name: b.name, phone: b.phone }); else { c = { id: uid(), name: b.name, phone: b.phone, token: "demo-" + uid(), property_ids: [], rate_cents: 0 }; cleaners.push(c); }
       if (Array.isArray(b.property_ids)) {
         const removed = c.property_ids.filter((p: string) => !b.property_ids.includes(p));
         missions.forEach((m) => { if (m.cleaner_id === c!.id && removed.includes(m.property_id) && m.status === "a_faire" && m.date >= today) m.cleaner_id = null; });
@@ -152,10 +159,165 @@ export function demoTransport(role: "admin" | "cleaner"): Transport {
     admin_save: (b) => { if (!b.name) throw new Error("Donne le prénom et le nom de l'administrateur"); const a = admins.find((x) => x.id === b.id); if (a) Object.assign(a, { name: b.name, contact: b.contact }); else admins.push({ id: uid(), name: b.name, contact: b.contact ?? "", is_primary: false, created_at: new Date().toISOString(), token: "demo-" + uid() }); return { ok: true }; },
     admin_delete: (b) => { const i = admins.findIndex((x) => x.id === b.id); if (admins[i]?.is_primary) throw new Error("L'administrateur principal ne peut pas être retiré"); admins.splice(i, 1); return { ok: true }; },
     admin_new_link: (b) => { const a = admins.find((x) => x.id === (b.id ?? "ad1"))!; a.token = "demo-" + uid(); return { token: a.token }; },
+    compta_month: (b) => {
+      const calc = (c: any) => {
+        const ms = sorted(missions.filter((m) => m.cleaner_id === c.id && monthOf(m.date) === b.month && ["terminee", "validee"].includes(m.status)))
+          .map((m) => ({ id: m.id, date: m.date, kind: m.kind, status: m.status, title: m.kind === "speciale" && m.title ? m.title : propLite(m.property_id)?.name ?? "", property_name: propLite(m.property_id)?.name ?? "" }));
+        const en = entries.filter((e) => e.cleaner_id === c.id && e.month === b.month);
+        const sup = en.reduce((s2, e) => s2 + e.amount_cents, 0);
+        return { missions: ms, entries: en, n_missions: ms.length, n_to_validate: ms.filter((m) => m.status === "terminee").length, rate_cents: c.rate_cents ?? 0,
+          missions_cents: ms.length * (c.rate_cents ?? 0), supplements_cents: sup, total_cents: ms.length * (c.rate_cents ?? 0) + sup };
+      };
+      const agents = cleaners.map((c: any) => ({ id: c.id, name: c.name, phone: c.phone, active: true, ...calc(c), payment: payments.find((p) => p.cleaner_id === c.id && p.month === b.month) ?? null }));
+      const due = agents.reduce((s2, a) => s2 + (a.payment ? a.payment.total_cents : a.total_cents), 0), paid = agents.reduce((s2, a) => s2 + (a.payment ? a.payment.total_cents : 0), 0);
+      return { month: b.month, agents, total_cents: due, paid_cents: paid, remaining_cents: due - paid };
+    },
+    compta_rate_set: (b) => { cleaners.find((c: any) => c.id === b.cleaner_id)!.rate_cents = b.rate_cents; return { ok: true }; },
+    compta_entry_add: (b) => {
+      if (payments.some((p) => p.cleaner_id === b.cleaner_id && p.month === b.month)) throw new Error("Ce mois est déjà marqué payé pour cet agent : annule le paiement pour le modifier");
+      if (!b.amount_cents) throw new Error("Indique un montant"); if (!b.label) throw new Error("Indique le motif du supplément");
+      entries.push({ id: uid(), cleaner_id: b.cleaner_id, month: b.month, amount_cents: b.amount_cents, label: b.label, created_by: "Matthis", created_at: new Date().toISOString() }); return { ok: true };
+    },
+    compta_entry_delete: (b) => { const e = entries.find((x) => x.id === b.id); if (payments.some((p) => p.cleaner_id === e.cleaner_id && p.month === e.month)) throw new Error("Ce mois est déjà payé"); entries.splice(entries.indexOf(e), 1); return { ok: true }; },
+    compta_pay: (b) => {
+      const a = A.compta_month({ month: b.month }).agents.find((x: any) => x.id === b.cleaner_id);
+      payments.push({ id: uid(), cleaner_id: b.cleaner_id, month: b.month, missions: a.n_missions, rate_cents: a.rate_cents, missions_cents: a.missions_cents, supplements_cents: a.supplements_cents, total_cents: a.total_cents, paid_by: "Matthis", paid_at: new Date().toISOString() });
+      return { ok: true };
+    },
+    compta_unpay: (b) => { const i = payments.findIndex((p) => p.cleaner_id === b.cleaner_id && p.month === b.month); if (i >= 0) payments.splice(i, 1); return { ok: true }; },
+    compta_entries_history: (b) => ({ entries: entries.filter((e) => !b.cleaner_id || e.cleaner_id === b.cleaner_id).sort((x, y) => y.month.localeCompare(x.month) || y.created_at.localeCompare(x.created_at)).map((e) => ({ ...e, cleaner: { name: cleaners.find((c: any) => c.id === e.cleaner_id)?.name } })) }),
+    compta_history: (b) => ({ payments: payments.filter((p) => !b.cleaner_id || p.cleaner_id === b.cleaner_id).sort((x, y) => y.month.localeCompare(x.month)).map((p) => ({ ...p, cleaner: { name: cleaners.find((c: any) => c.id === p.cleaner_id)?.name } })) }),
     accounts_list: () => ({ accounts: accounts.map((a) => ({ ...a, n_props: a.id === "acc1" ? properties.length : 2, n_agents: a.id === "acc1" ? cleaners.length : 1, n_missions_30j: a.id === "acc1" ? missions.length : 7 })) }),
     account_save: (b) => { const a = accounts.find((x) => x.id === b.id); if (a && "active" in b) a.active = b.active; else if (a) Object.assign(a, b); else accounts.push({ id: uid(), name: b.name, owner_name: b.owner_name, contact: b.contact, notes: b.notes, is_owner: false, active: true, created_at: new Date().toISOString(), admin_token: "demo-" + uid() }); return { ok: true }; },
     account_new_link: (b) => { accounts.find((x) => x.id === b.id)!.admin_token = "demo-" + uid(); return { ok: true }; },
   };
+
+  // ------------------------------------------------------------ Upsell
+  const bank = { holder: "SLPCK CORP", iban: "FR76 3000 6000 0112 3456 7890 189", bic: "AGRIFRPP", note: "Le virement instantané est le plus rapide.", intro: "Rendez votre séjour encore plus agréable : choisissez vos options, nous préparons tout avant votre arrivée.", account_name: acc.name };
+  const resv = [
+    { id: "r1", property_id: "p1", start: today, end: addDays(today, 2) }, { id: "r2", property_id: "p1", start: addDays(today, 3), end: addDays(today, 8) },
+    { id: "r3", property_id: "p1", start: addDays(today, 9), end: addDays(today, 12) }, { id: "r4", property_id: "p2", start: addDays(today, 1), end: addDays(today, 5) },
+    { id: "r5", property_id: "p2", start: addDays(today, 6), end: addDays(today, 9) }, { id: "r6", property_id: "p3", start: addDays(today, 4), end: addDays(today, 7) },
+  ];
+  const I = (o: any) => ({ id: uid(), description: "", agent_instructions: "", icon: "sparkle", timing: "arrivee", ask_time: false, max_qty: 1, property_ids: [], active: true, position: 0, ...o });
+  const items: any[] = [
+    I({ name: "Arrivée anticipée", icon: "clock", price_cents: 2500, ask_time: true, description: "Accédez au logement dès midi au lieu de 15 h.", agent_instructions: "Le ménage doit être entièrement terminé avant l'heure d'arrivée indiquée. En cas de retard, prévenir Matthis immédiatement." }),
+    I({ name: "Départ tardif", icon: "clock", price_cents: 2500, timing: "depart", ask_time: true, description: "Profitez du logement jusqu'à 14 h le jour du départ.", agent_instructions: "Ne pas entrer dans le logement avant l'heure de départ indiquée. Le ménage commence après." }),
+    I({ name: "Pack bienvenue", icon: "gift", price_cents: 1800, description: "Une bouteille de vin de la région, des chocolats et du café pour votre arrivée.", agent_instructions: "Prendre 1 bouteille de Côtes-du-Rhône et 1 boîte de chocolats dans le placard réserve. Disposer sur la table du séjour avec la carte de bienvenue. Photo du pack installé obligatoire." }),
+    I({ name: "Lit bébé", icon: "baby", price_cents: 1500, description: "Lit parapluie installé avec draps, pour les moins de 3 ans.", agent_instructions: "Lit parapluie dans le placard du couloir. Le monter dans la chambre, côté fenêtre. Drap housse bébé dans le sac blanc." }),
+    I({ name: "Ménage en cours de séjour", icon: "sparkle", price_cents: 4500, timing: "sejour", ask_time: true, description: "Un ménage complet pendant votre séjour, avec changement des serviettes.", agent_instructions: "Ménage complet sans toucher aux affaires des voyageurs. Changer les serviettes, vider les poubelles, refaire les lits." }),
+    I({ name: "Place de parking", icon: "car", price_cents: 1000, max_qty: 7, property_ids: ["p1", "p4"], description: "Place en sous-sol à 50 m, par nuit.", agent_instructions: "Laisser le bip du parking sur la table de l'entrée, avec le plan d'accès." }),
+  ].map((x, i) => ({ ...x, position: i }));
+  const line = (name: string, o: any, qty = 1, time: string | null = null, date?: string) => {
+    const it = items.find((x) => x.name === name);
+    return { item_id: it.id, name: it.name, icon: it.icon, timing: it.timing, qty, unit_cents: it.price_cents, total_cents: it.price_cents * qty, date: date ?? (it.timing === "depart" ? o.departure : o.arrival), time, description: it.description, instructions: it.agent_instructions };
+  };
+  const O = (o: any, lines: [string, number?, string?, string?][]) => {
+    const order = { id: uid(), guest_email: "", guest_phone: "", guest_note: "", status: "en_attente", paid_at: null, paid_by: null, mission_ids: [] as string[], created_mission_ids: [] as string[], reservation_id: null, ...o };
+    order.items = lines.map(([n, q, t, d]) => line(n, order, q ?? 1, t ?? null, d));
+    order.total_cents = order.items.reduce((s: number, l: any) => s + l.total_cents, 0);
+    return order;
+  };
+  const orders: any[] = [
+    O({ reference: "SLP-7KQ4M", property_id: "p1", guest_name: "Julie Bernard", guest_email: "julie.bernard@example.fr", guest_phone: "06 45 12 78 90", arrival: addDays(today, 3), departure: addDays(today, 8), guest_note: "Nous arrivons en train, vers 12 h 30.", created_at: new Date(Date.now() - 3 * 3600e3).toISOString() },
+      [["Pack bienvenue"], ["Arrivée anticipée", 1, "12:30"], ["Place de parking", 2]]),
+    O({ reference: "SLP-H2D9R", property_id: "p2", guest_name: "Thomas Leroy", guest_email: "t.leroy@example.com", arrival: addDays(today, 12), departure: addDays(today, 15), created_at: new Date(Date.now() - 26 * 3600e3).toISOString() },
+      [["Ménage en cours de séjour", 1, "11:00", addDays(today, 13)]]),
+    O({ reference: "SLP-4XN7P", property_id: "p1", guest_name: "Marc Dubois", guest_phone: "07 81 22 45 10", arrival: today, departure: addDays(today, 2), guest_note: "Bébé de 8 mois.", created_at: new Date(Date.now() - 50 * 3600e3).toISOString() },
+      [["Lit bébé"], ["Départ tardif", 1, "14:00"]]),
+  ];
+  const matchOf = (o: any) => {
+    const r = resv.find((x) => x.property_id === o.property_id && x.start === o.arrival && x.end === o.departure) ?? resv.find((x) => x.property_id === o.property_id && x.start <= o.departure && x.end >= o.arrival);
+    return r ? { id: r.id, start: r.start, end: r.end, match: r.start === o.arrival && r.end === o.departure ? "exacte" : "proche" } : null;
+  };
+  const place = (o: any) => {
+    const out = new Map<string, any>();
+    for (const it of o.items) {
+      const entry = { order_id: o.id, reference: o.reference, item_id: it.item_id, name: it.name, icon: it.icon, qty: it.qty, timing: it.timing, date: it.date, time: it.time, instructions: it.instructions || it.description, guest_name: o.guest_name, guest_note: o.guest_note, arrival: o.arrival, departure: o.departure };
+      const live = missions.filter((m) => m.property_id === o.property_id && m.status !== "annulee");
+      let m = it.timing === "depart" ? live.find((x) => x.kind === "menage" && x.date === o.departure)
+        : it.timing === "arrivee" ? sorted(live.filter((x) => x.kind === "menage" && x.date <= o.arrival && x.date >= addDays(o.arrival, -14))).pop()
+        : live.find((x) => x.date === it.date);
+      let created = false;
+      if (!m) {
+        const date = it.date < today ? today : it.date;
+        m = missions.find((x) => o.created_mission_ids.includes(x.id) && x.date === date);
+        if (!m) {
+          const p = properties.find((x) => x.id === o.property_id);
+          m = M({ property_id: o.property_id, date, kind: "speciale", source: "manuel", title: `Upsell · ${o.guest_name}`, start_time: it.time ?? p.default_start, end_time: null, cleaner_id: p.cleaner_id, description: `Commande ${o.reference} payée par virement.`, upsells: [] });
+          missions.push(m); o.created_mission_ids.push(m.id); created = true;
+        }
+      }
+      m.upsells = [...(m.upsells ?? []).filter((u: any) => !(u.order_id === o.id && u.item_id === it.item_id)), entry];
+      let moved: string | undefined;
+      if (it.timing === "depart" && it.time && m.start_time && m.start_time < it.time) {
+        const mins = (x: string) => +x.slice(0, 2) * 60 + +x.slice(3, 5), s = m.start_time;
+        if (m.end_time) { const e = Math.min(1439, mins(it.time) + mins(m.end_time) - mins(s)); m.end_time = `${String(Math.floor(e / 60)).padStart(2, "0")}:${String(e % 60).padStart(2, "0")}`; }
+        m.start_time = it.time; moved = `${s} → ${it.time}`;
+      }
+      const pl = out.get(m.id) ?? { mission_id: m.id, date: m.date, created, items: [] as string[], cleaner_id: m.cleaner_id };
+      pl.items.push(it.qty > 1 ? `${it.name} ×${it.qty}` : it.name); if (moved) pl.moved = moved;
+      out.set(m.id, pl);
+    }
+    o.mission_ids = [...out.keys()];
+    return [...out.values()];
+  };
+  const unplace = (o: any) => {
+    for (const m of missions.filter((x) => o.mission_ids.includes(x.id) || o.created_mission_ids.includes(x.id))) {
+      m.upsells = (m.upsells ?? []).filter((u: any) => u.order_id !== o.id);
+      if (o.created_mission_ids.includes(m.id) && !m.upsells.length && m.status === "a_faire") missions.splice(missions.indexOf(m), 1);
+    }
+    o.mission_ids = []; o.created_mission_ids = [];
+  };
+  const shop = (s: string) => { const p = properties.find((x) => "demo-" + x.id === s); if (!p) throw new Error("Ce lien n'est pas valable"); return p; };
+  const pubOrder = (o: any) => ({ reference: o.reference, status: o.status, guest_name: o.guest_name, arrival: o.arrival, departure: o.departure, total_cents: o.total_cents, created_at: o.created_at, items: o.items.map((i: any) => ({ name: i.name, icon: i.icon, qty: i.qty, total_cents: i.total_cents, date: i.date, time: i.time })) });
+  const pubBank = () => ({ holder: bank.holder, iban: bank.iban, bic: bank.bic, note: bank.note });
+  const cityOf = (a: string) => /\b\d{5}\s+([^,\n]+)/.exec(a)?.[1].trim() ?? "";
+  Object.assign(A, {
+    upsell_overview: () => ({
+      today, items: [...items].sort((a, b) => a.position - b.position),
+      orders: [...orders].sort((a, b) => b.created_at.localeCompare(a.created_at)).map((o) => ({ ...o, property: { id: o.property_id, name: properties.find((p) => p.id === o.property_id)?.name }, reservation: matchOf(o) })),
+      properties: properties.map((p) => ({ id: p.id, name: p.name, public_id: "demo-" + p.id, city: cityOf(p.address) })),
+      reservations: resv, bank, can_edit_bank: true,
+    }),
+    upsell_item_save: (b: any) => {
+      if (!b.name) throw new Error("Donne un nom à la prestation");
+      const row = { name: b.name, price_cents: b.price_cents, description: b.description, agent_instructions: b.agent_instructions, icon: b.icon, timing: b.timing, ask_time: !!b.ask_time, max_qty: b.max_qty, property_ids: b.property_ids ?? [], active: b.active !== false };
+      const it = items.find((x) => x.id === b.id); if (it) Object.assign(it, row); else items.push(I({ ...row, position: items.length }));
+      return { ok: true };
+    },
+    upsell_item_delete: (b: any) => { items.splice(items.findIndex((x) => x.id === b.id), 1); return { ok: true }; },
+    upsell_settings_save: (b: any) => { Object.assign(bank, { holder: b.holder, iban: String(b.iban).replace(/\s+/g, "").toUpperCase().replace(/(.{4})/g, "$1 ").trim(), bic: b.bic, note: b.note, intro: b.intro }); return { bank }; },
+    upsell_order_confirm: (b: any) => {
+      const o = orders.find((x) => x.id === b.id); if (o.status === "planifiee") unplace(o);
+      const placements = place(o); o.status = "planifiee"; o.paid_at ??= new Date().toISOString(); o.paid_by ??= "Matthis"; o.reservation_id = matchOf(o)?.id ?? null;
+      return { placements };
+    },
+    upsell_order_cancel: (b: any) => { const o = orders.find((x) => x.id === b.id); unplace(o); o.status = "annulee"; return { ok: true }; },
+    upsell_order_delete: (b: any) => { orders.splice(orders.findIndex((x) => x.id === b.id), 1); return { ok: true }; },
+    public_shop_get: (b: any) => { const p = shop(b.shop); return { shop: { property: { name: p.name, city: cityOf(p.address), photo_url: p.photo_url }, brand: acc.name, intro: bank.intro, can_pay: true, today, items: items.filter((i) => i.active && (!i.property_ids.length || i.property_ids.includes(p.id))).map(({ agent_instructions, property_ids, active, position, ...i }) => i) } }; },
+    public_order_create: (b: any) => {
+      const p = shop(b.shop);
+      if (!b.arrival || !b.departure) throw new Error("Indique tes dates d'arrivée et de départ");
+      if (b.departure <= b.arrival) throw new Error("La date de départ doit être après l'arrivée");
+      if (!b.guest_name) throw new Error("Indique ton nom");
+      if (!b.guest_email && !b.guest_phone) throw new Error("Indique un e-mail ou un téléphone pour qu'on puisse te joindre");
+      if (!b.items?.length) throw new Error("Choisis au moins une prestation");
+      const o = O({ reference: "SLP-" + uid().slice(0, 5).toUpperCase(), property_id: p.id, guest_name: b.guest_name, guest_email: b.guest_email ?? "", guest_phone: b.guest_phone ?? "", arrival: b.arrival, departure: b.departure, guest_note: b.guest_note ?? "", created_at: new Date().toISOString() }, []);
+      o.items = b.items.map((w: any) => { const it = items.find((x) => x.id === w.item_id); if (it.ask_time && !w.time) throw new Error(`Choisis une heure pour « ${it.name} »`); if (it.timing === "sejour" && !w.date) throw new Error(`Choisis un jour pendant ton séjour pour « ${it.name} »`); return line(it.name, o, w.qty ?? 1, w.time ?? null, it.timing === "sejour" ? w.date : undefined); });
+      o.total_cents = o.items.reduce((s: number, l: any) => s + l.total_cents, 0);
+      orders.push(o);
+      return { order: pubOrder(o), bank: pubBank() };
+    },
+    public_order_get: (b: any) => { const o = orders.find((x) => x.reference === String(b.reference).toUpperCase()); if (!o) throw new Error("Commande introuvable"); return { order: pubOrder(o), bank: pubBank() }; },
+  });
+  // La commande de Marc Dubois est déjà payée et placée sur le planning
+  A.upsell_order_confirm({ id: orders[2].id });
+  orders[2].paid_at = new Date(Date.now() - 40 * 3600e3).toISOString();
+
+  // Mois précédent déjà payé, pour l'historique
+  for (const c of cleaners) { const m = prevMonth(monthOf(today)); const a = A.compta_month({ month: m }).agents.find((x: any) => x.id === c.id); if (a.total_cents) A.compta_pay({ cleaner_id: c.id, month: m }); }
+  payments.forEach((p) => (p.paid_at = new Date(+p.month.slice(0, 4), +p.month.slice(5), 3, 10).toISOString()));
 
   return async (action, body) => {
     await wait();

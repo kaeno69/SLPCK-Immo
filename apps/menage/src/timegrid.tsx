@@ -1,6 +1,7 @@
 // Grille d'agenda : les heures sur le côté, une colonne par jour ou par
 // agent, chaque mission placée à son horaire. Utilisée par le planning
 // de l'agent (jour, semaine) et du gestionnaire (jour par agent, semaine).
+import { Icon } from "@laeti/ui";
 import React, { useEffect, useState } from "react";
 import { hm, missionTitle, toIso, type Mission } from "@laeti/core";
 
@@ -94,7 +95,7 @@ export function TimeGrid({ columns, onOpen, colorOf, compact, hourHeight = 56, s
                   style={{ top: y(a), height: h, left: `calc(${(col * 100) / cols}% + 3px)`, width: `calc(${100 / cols}% - 6px)`, ["--stripe" as string]: colorOf?.(m) }}>
                   {!(compact && cols > 1) && <>
                     <span className="tg-time">{hm(m.start_time)}{!compact && cols === 1 && m.end_time ? ` – ${hm(m.end_time)}` : ""}</span>
-                    <span className="tg-title">{missionTitle(m)}</span>
+                    <span className="tg-title">{!!m.upsells?.length && <span className="tg-up" title="Upsell"><Icon name="gift" size={12} /></span>}{missionTitle(m)}</span>
                   </>}
                   {!compact && sub && h > 64 && <span className="tg-sub">{sub}</span>}
                   {!compact && h > 84 && m.next_checkin === m.date && m.status !== "annulee" && <span className="tg-flag">Voyageurs le jour même</span>}

@@ -9,15 +9,20 @@ import { AppProvider, NavProvider } from "./app";
 import { demoTransport } from "./demo";
 import { AgentApp } from "./agent/AgentApp";
 import { AdminApp } from "./admin/AdminApp";
+import { Shop } from "./public/Shop";
 
 applyTheme();
 matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", () => applyTheme());
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
 
 const qs = new URLSearchParams(location.search);
+// Boutique Upsell publique : …/?boutique=<identifiant du logement>
+const shopId = qs.get("boutique");
 const demoRole = qs.get("demo") === "admin" ? "admin" : qs.get("demo") === "agent" ? "cleaner" : null;
-const token = demoRole ? "demo" : readToken();
-const api: Api = createApi({ url: API_URL, app: "menage" }, token, demoRole ? demoTransport(demoRole) : undefined);
+const token = shopId ? "" : demoRole ? "demo" : readToken();
+const api: Api = shopId
+  ? createApi({ url: API_URL, app: "menage" }, "", shopId.startsWith("demo-") ? demoTransport("admin") : undefined)
+  : createApi({ url: API_URL, app: "menage" }, token, demoRole ? demoTransport(demoRole) : undefined);
 
 function Root() {
   const [me, setMe] = useState<Whoami | null>(null);
@@ -79,4 +84,4 @@ function NoLink() {
   );
 }
 
-createRoot(document.getElementById("root")!).render(<ToastProvider><Root /></ToastProvider>);
+createRoot(document.getElementById("root")!).render(<ToastProvider>{shopId ? <Shop api={api} shopId={shopId} /> : <Root />}</ToastProvider>);

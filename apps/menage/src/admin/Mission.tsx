@@ -6,6 +6,7 @@ import {
 } from "@laeti/core";
 import { useApp, useNav } from "../app";
 import { TopBar } from "../shared";
+import { UpsellTasks } from "../upsell";
 import { useMission } from "../agent/Mission";
 import { ReportCard } from "../agent/Reports";
 import { useDash } from "./AdminApp";
@@ -41,6 +42,7 @@ export function AdminMission({ id }: { id: string }) {
         {m.description && <div className="card flat" style={{ marginTop: 14 }}><div className="t-muted">Consignes</div><div className="pre">{m.description}</div></div>}
         {m.comment && <div className="card flat" style={{ marginTop: 10 }}><div className="t-muted">Mot de l'agent</div><div className="pre">{m.comment}</div></div>}
       </section>
+      <UpsellTasks m={m} />
 
       <div className="row wrap gap-s" style={{ margin: "14px 0" }}>
         {m.status === "terminee" && <Button variant="primary" icon="check" onClick={act("mission_validate", "Mission validée")}>Valider</Button>}

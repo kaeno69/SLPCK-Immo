@@ -1,7 +1,6 @@
 import React, { useState } from "react";
 import { Button, Empty, Field, Icon, Loading, Thumb, useToast } from "@laeti/ui";
-import { DEFAULT_CHECKLIST, DEFAULT_CONSUMABLES, compressImage, departement, fdatetime, propDept, pickFiles, slot, type Dashboard, type Property } from "@laeti/core";
-import { DeptPicker, DeptTag } from "../dept";
+import { DEFAULT_CHECKLIST, DEFAULT_CONSUMABLES, compressImage, fdatetime, pickFiles, slot, type Dashboard, type Property } from "@laeti/core";
 import { useApp, useNav } from "../app";
 import { TopBar } from "../shared";
 import { useDash } from "./AdminApp";
@@ -18,7 +17,7 @@ export function Properties() {
         <button key={p.id} type="button" className="list-item" onClick={() => nav.push({ type: "property", id: p.id })}>
           <Thumb url={p.photo_url} />
           <div className="grow">
-            <div className="row gap-s"><span className="t-h">{p.name}</span>{propDept(p) && <DeptTag d={propDept(p)!} />}</div>
+            <span className="t-h">{p.name}</span>
             <div className="t-sub">{slot(p.default_start, p.default_end)} · {(() => { const ag = data.cleaners.filter((c) => c.property_ids?.includes(p.id)); return ag.length ? ag.map((c) => c.name.split(" ")[0]).join(", ") : "Aucun agent attribué"; })()}</div>
             <div className="t-muted">{p.ical_urls.length ? `${p.ical_urls.length} calendrier${p.ical_urls.length > 1 ? "s" : ""} · ${p.last_sync_at ? "synchro " + fdatetime(p.last_sync_at) : "jamais synchronisé"}` : "Pas de calendrier : missions ajoutées à la main"}</div>
             {p.last_sync_error && <div className="t-small" style={{ color: "var(--danger)", fontWeight: 700 }}>{p.last_sync_error}</div>}
@@ -46,9 +45,7 @@ function PropertyFormBody({ d, p }: { d: Dashboard; p?: Property }) {
     start: p?.default_start ?? "10:00", end: p?.default_end ?? "16:00", cleaner: p ? p.cleaner_id ?? "" : d.cleaners[0]?.id ?? "",
     apply: true, checklist: (p?.checklist ?? DEFAULT_CHECKLIST).join("\n"), consumables: (p?.consumables ?? DEFAULT_CONSUMABLES).join("\n"),
     notes: p?.notes ?? "", access: p?.access_info ?? "", equipment: p?.equipment ?? "",
-    dept: p?.department ?? departement(p?.address) ?? "",
   });
-  const used = d.properties.map(propDept).filter((x): x is string => !!x);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
     setF({ ...f, [k]: e.target.type === "checkbox" ? (e.target as HTMLInputElement).checked : e.target.value });
   const lines = (v: string) => v.split("\n").map((x) => x.trim()).filter(Boolean);
@@ -57,7 +54,7 @@ function PropertyFormBody({ d, p }: { d: Dashboard; p?: Property }) {
     const r = await api.call("property_save", {
       id: p?.id, name: f.name.trim(), address: f.address.trim(), ical_urls: lines(f.ical), default_start: f.start, default_end: f.end,
       cleaner_id: f.cleaner, apply_cleaner: f.apply, checklist: lines(f.checklist), consumables: lines(f.consumables),
-      notes: f.notes.trim(), access_info: f.access.trim(), equipment: f.equipment.trim(), department: f.dept,
+      notes: f.notes.trim(), access_info: f.access.trim(), equipment: f.equipment.trim(),
     });
     if (r.sync?.error) toast(`Logement enregistré, mais le calendrier est illisible : ${r.sync.error}`, true);
     else toast(r.sync ? `Logement enregistré · ${r.sync.created} ménage${r.sync.created > 1 ? "s" : ""} créé${r.sync.created > 1 ? "s" : ""}` : "Logement enregistré");
@@ -67,7 +64,7 @@ function PropertyFormBody({ d, p }: { d: Dashboard; p?: Property }) {
 
   return (
     <div className="page">
-      <TopBar title={p ? <span className="row gap-s">{p.name}{propDept(p) && <DeptTag d={propDept(p)!} />}</span> : "Nouveau logement"} back />
+      <TopBar title={p ? p.name : "Nouveau logement"} back />
       {p && (
         <section className="card row" style={{ marginBottom: 12 }}>
           <Thumb url={photo} large />
@@ -82,14 +79,7 @@ function PropertyFormBody({ d, p }: { d: Dashboard; p?: Property }) {
       <section className="card">
         <h3 className="t-h" style={{ marginBottom: 12 }}>Le logement</h3>
         <Field label="Nom"><input value={f.name} onChange={set("name")} placeholder="Ex. : T2 rue du 1er Mai" /></Field>
-        <Field label="Adresse (visible par l'agent)"><input value={f.address} onChange={(e) => {
-          const address = e.target.value, guess = departement(address);
-          setF({ ...f, address, dept: f.dept || guess || "" });
-        }} placeholder="12 rue Paul Bert, 69003 Lyon" /></Field>
-        <div className="field"><span>Département</span>
-          <DeptPicker value={f.dept ? [f.dept] : []} onChange={(v) => setF({ ...f, dept: v[0] ?? "" })} extra={used} />
-          <small>Il s'affiche en tag sur le logement et sur les agents qui y sont attribués, et sert à trier les logements dans leur fiche.</small>
-        </div>
+        <Field label="Adresse (visible par l'agent)"><input value={f.address} onChange={set("address")} placeholder="12 rue Paul Bert, 69003 Lyon" /></Field>
         <Field label="Liens de calendrier iCal" hint={<>Un lien par ligne. Airbnb : Annonces › le logement › Disponibilités › Connecter des calendriers › Exporter. Booking : Tarifs et disponibilités › Synchroniser les calendriers.</>}>
           <textarea value={f.ical} onChange={set("ical")} placeholder="https://www.airbnb.fr/calendar/ical/123456.ics?s=…" /></Field>
       </section>

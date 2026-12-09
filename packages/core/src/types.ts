@@ -30,8 +30,6 @@ export interface PropertyInfo {
   id: string;
   name: string;
   address: string;
-  /** Département choisi (69, 42, 01…) ; à défaut, déduit du code postal */
-  department?: string | null;
   photo_url: string | null;
   checklist: string[];
   consumables: string[];
@@ -51,7 +49,7 @@ export interface Property extends PropertyInfo {
   last_sync_error: string | null;
 }
 
-export interface Cleaner { id: string; name: string; phone: string; token: string; /** Logements attribués (onglet Agents) */ property_ids: string[]; /** Départements choisis sur sa fiche */ departments?: string[] }
+export interface Cleaner { id: string; name: string; phone: string; token: string; /** Logements attribués (onglet Agents) */ property_ids: string[]; }
 
 export interface Photo { id: string; kind: "avant" | "apres"; room: string | null; url: string; created_at?: string }
 
@@ -77,6 +75,8 @@ export interface Mission {
   next_checkin: string | null;
   property: PropertyInfo | null;
   cleaner: { id: string; name: string } | null;
+  /** Prestations Upsell à réaliser pendant cette mission */
+  upsells?: UpsellEntry[];
 }
 
 export interface MissionDetail extends Mission { photos: Photo[]; reports: Report[] }
@@ -95,7 +95,7 @@ export interface Report {
   photos: { id: string; url: string }[];
 }
 
-export interface MyMissions { today: string; missions: Mission[]; open_reports: number; /** Logements attribués à l'agent */ properties?: PropertyInfo[]; /** Départements choisis sur la fiche de l'agent */ departments?: string[] }
+export interface MyMissions { today: string; missions: Mission[]; open_reports: number; /** Logements attribués à l'agent */ properties?: PropertyInfo[]; }
 
 export interface Dashboard {
   today: string;
@@ -124,3 +124,63 @@ export interface ClientAccount {
 }
 
 export interface SyncResult { property: string; created: number; updated: number; cancelled: number; error: string | null }
+
+// ------------------------------------------------------------ comptabilité
+
+export interface ComptaEntry { id: string; amount_cents: number; label: string; created_by: string; created_at: string; month?: string; cleaner_id?: string; cleaner?: { name: string } }
+export interface ComptaPayment {
+  id: string; cleaner_id: string; month: string; missions: number; rate_cents: number;
+  missions_cents: number; supplements_cents: number; total_cents: number; paid_by: string; paid_at: string;
+  cleaner?: { name: string };
+}
+export interface ComptaAgent {
+  id: string; name: string; phone: string; active: boolean;
+  rate_cents: number; n_missions: number; n_to_validate: number;
+  missions: { id: string; date: string; kind: MissionKind; status: MissionStatus; title: string; property_name: string }[];
+  missions_cents: number; entries: ComptaEntry[]; supplements_cents: number; total_cents: number;
+  payment: ComptaPayment | null;
+}
+export interface ComptaMonth { month: string; agents: ComptaAgent[]; total_cents: number; paid_cents: number; remaining_cents: number }
+
+// ------------------------------------------------------------ upsell
+
+export type UpsellTiming = "arrivee" | "depart" | "sejour";
+export type UpsellStatus = "en_attente" | "planifiee" | "annulee";
+export interface UpsellItem {
+  id: string; name: string; description: string; agent_instructions: string; price_cents: number; icon: string;
+  timing: UpsellTiming; ask_time: boolean; max_qty: number; property_ids: string[]; active: boolean; position: number;
+}
+export interface UpsellLine {
+  item_id: string; name: string; icon: string; timing: UpsellTiming; qty: number; unit_cents: number; total_cents: number;
+  date: string; time: string | null; description: string; instructions: string;
+}
+/** Ce que l'agent voit sur sa mission */
+export interface UpsellEntry {
+  order_id: string; reference: string; item_id: string; name: string; icon: string; qty: number; timing: UpsellTiming;
+  date: string; time: string | null; instructions: string; guest_name: string; guest_note: string; arrival: string; departure: string;
+}
+export interface UpsellOrder {
+  id: string; property_id: string; reference: string; guest_name: string; guest_email: string; guest_phone: string;
+  arrival: string; departure: string; reservation_id: string | null; items: UpsellLine[]; total_cents: number; guest_note: string;
+  status: UpsellStatus; paid_at: string | null; paid_by: string | null; mission_ids: string[]; created_at: string;
+  property: { id: string; name: string } | null;
+  reservation: { id: string; start: string | null; end: string | null; match: "exacte" | "proche" } | null;
+}
+export interface UpsellBank { holder: string; iban: string; bic: string; note: string; intro: string; account_name: string }
+export interface UpsellOverview {
+  today: string; items: UpsellItem[]; orders: UpsellOrder[];
+  properties: { id: string; name: string; public_id: string; city: string }[];
+  reservations: { id: string; property_id: string; start: string; end: string }[];
+  bank: UpsellBank; can_edit_bank: boolean;
+}
+export interface UpsellPlacement { mission_id: string; date: string; created: boolean; items: string[]; cleaner_id: string | null; moved?: string }
+export interface PublicShop {
+  property: { name: string; city: string; photo_url: string | null };
+  brand: string; intro: string; can_pay: boolean; today: string;
+  items: Pick<UpsellItem, "id" | "name" | "description" | "price_cents" | "icon" | "timing" | "ask_time" | "max_qty">[];
+}
+export interface PublicOrder {
+  reference: string; status: UpsellStatus; guest_name: string; arrival: string; departure: string; total_cents: number; created_at: string;
+  items: { name: string; icon: string; qty: number; total_cents: number; date: string; time: string | null }[];
+}
+export interface PublicPayment { order: PublicOrder; bank: { holder: string; iban: string; bic: string; note: string } }

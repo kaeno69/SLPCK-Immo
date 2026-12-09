@@ -3,7 +3,7 @@
 // montre le détail en dessous. Utilisée par l'agent et le gestionnaire.
 import React, { useMemo, useState } from "react";
 import { Icon, IconButton } from "@laeti/ui";
-import { STATUS_LABEL, capitalize, durationLabel, fdate, hm, minutesBetween, missionTitle, plural, propDept, type Mission, type PropertyInfo } from "@laeti/core";
+import { STATUS_LABEL, capitalize, durationLabel, fdate, hm, minutesBetween, missionTitle, plural, type Mission, type PropertyInfo } from "@laeti/core";
 import { AGENT_COLORS } from "./timegrid";
 
 const PALETTE = ["#8970EC", "#5FC4D9", "#F3BC62", "#7FD6A4", "#FF8FB1", "#86B4F2", "#E59866", "#C9A0FF"];
@@ -55,7 +55,7 @@ export function MonthLabels({ missions, properties, today, onOpen, showAgent, cl
   Object.values(byDay).forEach((l) => l.sort((a, b) => (a.start_time ?? "").localeCompare(b.start_time ?? "")));
   const legendIds = [...new Set(live.map((m) => m.property_id))];
   const legend = Object.keys(color).filter((id) => legendIds.includes(id))
-    .map((id) => ({ id, name: short[id], color: color[id], dept: propDept(properties.find((p) => p.id === id) ?? missions.find((m) => m.property_id === id)?.property ?? {}) }));
+    .map((id) => ({ id, name: short[id], color: color[id] }));
 
   const firstDow = (new Date(y, mo - 1, 1).getDay() + 6) % 7, nDays = new Date(y, mo, 0).getDate();
   const shift = (k: number) => {
@@ -79,7 +79,7 @@ export function MonthLabels({ missions, properties, today, onOpen, showAgent, cl
 
       {legend.length > 0 && (
         <div className="ml-legend">
-          {legend.map((l) => <span key={l.id}><i style={{ background: l.color }} />{l.name}{l.dept && <b>{l.dept}</b>}</span>)}
+          {legend.map((l) => <span key={l.id}><i style={{ background: l.color }} />{l.name}</span>)}
         </div>
       )}
 
@@ -110,13 +110,12 @@ export function MonthLabels({ missions, properties, today, onOpen, showAgent, cl
       {dayList.length ? (
         <div className="stack">
           {dayList.map((m) => {
-            const dept = propDept(m.property ?? {});
             const st = m.status === "a_faire" && m.date < today ? "En retard" : STATUS_LABEL[m.status];
             return (
               <button key={m.id} type="button" className={`ml-card ${m.status}`} onClick={() => onOpen(m)} style={{ ["--c" as string]: color[m.property_id] ?? "#8970EC" }}>
                 <span className="ml-stub"><b>{m.start_time ? hm(m.start_time) : "Libre"}</b>{m.end_time && <small>→ {hm(m.end_time)}</small>}</span>
                 <span className="ml-body">
-                  <span className="row gap-s"><b className="grow ellipsis">{missionTitle(m)}</b>{dept && <span className="dept">{dept}</span>}</span>
+                  <span className="row gap-s"><b className="grow ellipsis">{missionTitle(m)}</b>{!!m.upsells?.length && <span className="up-badge" title="Upsell"><Icon name="gift" size={13} />Upsell</span>}</span>
                   {m.kind === "speciale" && <span className="t-muted">{m.property?.name}</span>}
                   <span className="row gap-s">
                     <span className={`ml-st ${m.status}`}>{st}</span>

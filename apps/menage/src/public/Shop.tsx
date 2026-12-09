@@ -1,0 +1,238 @@
+// Page publique Upsell : le voyageur choisit ses options pour son séjour,
+// laisse ses coordonnées puis paie par virement avec une référence unique.
+// Ouverte avec …/?boutique=<identifiant du logement> (aucun compte requis).
+import React, { useEffect, useMemo, useState } from "react";
+import { Button, Empty, Icon, Loading, useToast, type IconName } from "@laeti/ui";
+import { addDays, euros, fdate, fshort, type Api, type PublicPayment, type PublicShop, type UpsellTiming } from "@laeti/core";
+import { copy } from "../shared";
+
+const TIMING: Record<UpsellTiming, string> = { arrivee: "Prêt à votre arrivée", depart: "Le jour de votre départ", sejour: "Pendant votre séjour" };
+const TIMES = Array.from({ length: 27 }, (_, i) => { const m = 7 * 60 + i * 30; return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; });
+const storeKey = (shop: string) => `slpck_order_${shop}`;
+const remember = (shop: string, ref?: string) => { try { ref ? localStorage.setItem(storeKey(shop), ref) : localStorage.removeItem(storeKey(shop)); } catch { /* */ } };
+const remembered = (shop: string) => { try { return localStorage.getItem(storeKey(shop)); } catch { return null; } };
+export const upsellIcon = (name: string): IconName => (["sparkle", "gift", "clock", "bed", "cup", "wine", "car", "key", "chef", "bag", "baby", "flower"].includes(name) ? name as IconName : "sparkle");
+
+type Pick = { qty: number; time: string; date: string };
+
+export function Shop({ api, shopId }: { api: Api; shopId: string }) {
+  const [shop, setShop] = useState<PublicShop | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [paid, setPaid] = useState<PublicPayment | null>(null);
+  useEffect(() => {
+    api.call<{ shop: PublicShop }>("public_shop_get", { shop: shopId }).then((r) => {
+      setShop(r.shop);
+      document.title = `${r.shop.property.name} · Options de séjour`;
+      const ref = new URLSearchParams(location.search).get("ref") || remembered(shopId);
+      if (ref) api.call<PublicPayment>("public_order_get", { shop: shopId, reference: ref }).then(setPaid, () => remember(shopId));
+    }, (e) => setErr(e.message));
+  }, [api, shopId]);
+
+  if (err) return <div className="page"><Empty title="Lien indisponible">{err}. Demande un nouveau lien à ton hôte.</Empty></div>;
+  if (!shop) return <div className="page"><Loading /></div>;
+  if (paid) return <Payment shop={shop} pay={paid} onNew={() => { remember(shopId); setPaid(null); }} api={api} shopId={shopId} />;
+  return <Order shop={shop} api={api} shopId={shopId} onDone={(p) => { remember(shopId, p.order.reference); setPaid(p); scrollTo(0, 0); }} />;
+}
+
+function Hero({ shop }: { shop: PublicShop }) {
+  return (
+    <header className="shop-hero" style={shop.property.photo_url ? { backgroundImage: `linear-gradient(180deg, rgba(9,8,19,.1) 30%, rgba(9,8,19,.92)), url("${shop.property.photo_url}")` } : undefined}>
+      <div className="shop-hero-in">
+        <span className="shop-brand">{shop.brand}</span>
+        <h1>{shop.property.name}</h1>
+        {shop.property.city && <span className="shop-city"><Icon name="pin" size={16} />{shop.property.city}</span>}
+      </div>
+    </header>
+  );
+}
+
+function Order({ shop, api, shopId, onDone }: { shop: PublicShop; api: Api; shopId: string; onDone: (p: PublicPayment) => void }) {
+  const toast = useToast();
+  const qs = new URLSearchParams(location.search);
+  const [arrival, setArrival] = useState(qs.get("arrivee") ?? "");
+  const [departure, setDeparture] = useState(qs.get("depart") ?? "");
+  const [picks, setPicks] = useState<Record<string, Pick>>({});
+  const [guest, setGuest] = useState({ name: "", email: "", phone: "", note: "", website: "" });
+  const [busy, setBusy] = useState(false);
+  const datesOk = !!arrival && !!departure && departure > arrival;
+  const stayDays = useMemo(() => {
+    if (!datesOk) return [];
+    const out: string[] = []; for (let d = arrival; d <= departure && out.length < 62; d = addDays(d, 1)) out.push(d);
+    return out;
+  }, [arrival, departure, datesOk]);
+  const total = shop.items.reduce((s, i) => s + (picks[i.id] ? i.price_cents * picks[i.id].qty : 0), 0);
+  const n = Object.keys(picks).length;
+  const toggle = (id: string) => setPicks((p) => { const c = { ...p }; if (c[id]) delete c[id]; else c[id] = { qty: 1, time: "", date: "" }; return c; });
+  const set = (id: string, k: keyof Pick, v: string | number) => setPicks((p) => ({ ...p, [id]: { ...p[id], [k]: v } }));
+
+  const submit = async () => {
+    setBusy(true);
+    try {
+      const r = await api.call<PublicPayment>("public_order_create", {
+        shop: shopId, arrival, departure, guest_name: guest.name, guest_email: guest.email, guest_phone: guest.phone,
+        guest_note: guest.note, website: guest.website,
+        items: Object.entries(picks).map(([item_id, p]) => ({ item_id, qty: p.qty, time: p.time || undefined, date: p.date || undefined })),
+      });
+      onDone(r);
+    } catch (e) { toast((e as Error).message, true); } finally { setBusy(false); }
+  };
+
+  if (!shop.can_pay || !shop.items.length) {
+    return <div className="shop"><Hero shop={shop} /><div className="shop-body"><Empty title="Aucune option pour l'instant">Les options de séjour de ce logement ne sont pas encore disponibles.</Empty></div></div>;
+  }
+
+  return (
+    <div className="shop">
+      <Hero shop={shop} />
+      <div className="shop-body">
+        {shop.intro && <p className="shop-intro pre">{shop.intro}</p>}
+
+        <section className="shop-sec">
+          <h2>Votre séjour</h2>
+          <div className="shop-dates">
+            <label className="field"><span>Arrivée</span><input type="date" value={arrival} min={addDays(shop.today, -30)} onChange={(e) => { setArrival(e.target.value); if (departure && e.target.value >= departure) setDeparture(""); }} /></label>
+            <label className="field"><span>Départ</span><input type="date" value={departure} min={arrival || shop.today} onChange={(e) => setDeparture(e.target.value)} /></label>
+          </div>
+          {datesOk && <p className="t-muted" style={{ margin: "8px 2px 0" }}>{stayDays.length - 1} nuit{stayDays.length > 2 ? "s" : ""}, du {fdate(arrival)} au {fdate(departure)}</p>}
+        </section>
+
+        <section className="shop-sec">
+          <h2>Vos options</h2>
+          <div className="shop-items">
+            {shop.items.map((it) => {
+              const p = picks[it.id];
+              return (
+                <div key={it.id} className={`shop-item${p ? " on" : ""}`}>
+                  <button type="button" className="shop-item-main" aria-pressed={!!p} onClick={() => toggle(it.id)}>
+                    <span className="shop-item-ic"><Icon name={upsellIcon(it.icon)} size={24} /></span>
+                    <span className="grow">
+                      <b>{it.name}</b>
+                      {it.description && <span className="shop-item-desc">{it.description}</span>}
+                      <span className="shop-item-when">{TIMING[it.timing]}</span>
+                    </span>
+                    <span className="shop-item-side">
+                      <b className="t-num">{euros(it.price_cents)}</b>
+                      <span className="shop-check" aria-hidden="true">{p ? <Icon name="check" size={18} /> : <Icon name="plus" size={18} />}</span>
+                    </span>
+                  </button>
+                  {p && (it.max_qty > 1 || it.ask_time || it.timing === "sejour") && (
+                    <div className="shop-item-opts">
+                      {it.max_qty > 1 && (
+                        <label className="field"><span>Quantité</span>
+                          <span className="stepper">
+                            <button type="button" aria-label="Moins" onClick={() => set(it.id, "qty", Math.max(1, p.qty - 1))}>−</button>
+                            <b className="t-num">{p.qty}</b>
+                            <button type="button" aria-label="Plus" onClick={() => set(it.id, "qty", Math.min(it.max_qty, p.qty + 1))}>+</button>
+                          </span>
+                        </label>
+                      )}
+                      {it.timing === "sejour" && (
+                        <label className="field"><span>Jour</span>
+                          <select value={p.date} onChange={(e) => set(it.id, "date", e.target.value)} disabled={!datesOk}>
+                            <option value="">{datesOk ? "Choisir…" : "Indiquez vos dates"}</option>
+                            {stayDays.map((d) => <option key={d} value={d}>{fshort(d)}</option>)}
+                          </select>
+                        </label>
+                      )}
+                      {it.ask_time && (
+                        <label className="field"><span>{it.timing === "arrivee" ? "Heure d'arrivée" : it.timing === "depart" ? "Heure de départ" : "Heure"}</span>
+                          <select value={p.time} onChange={(e) => set(it.id, "time", e.target.value)}>
+                            <option value="">Choisir…</option>
+                            {TIMES.map((t) => <option key={t} value={t}>{t.replace(":", " h ")}</option>)}
+                          </select>
+                        </label>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        <section className="shop-sec">
+          <h2>Vos coordonnées</h2>
+          <div className="stack">
+            <label className="field"><span>Nom et prénom</span><input autoComplete="name" value={guest.name} onChange={(e) => setGuest({ ...guest, name: e.target.value })} /></label>
+            <div className="shop-dates">
+              <label className="field"><span>E-mail</span><input type="email" autoComplete="email" value={guest.email} onChange={(e) => setGuest({ ...guest, email: e.target.value })} /></label>
+              <label className="field"><span>Téléphone</span><input type="tel" autoComplete="tel" value={guest.phone} onChange={(e) => setGuest({ ...guest, phone: e.target.value })} /></label>
+            </div>
+            <label className="field"><span>Un message pour votre hôte (facultatif)</span><textarea value={guest.note} onChange={(e) => setGuest({ ...guest, note: e.target.value })} placeholder="Heure d'arrivée prévue, âge du bébé, allergies…" /></label>
+            <input className="hp" tabIndex={-1} autoComplete="off" aria-hidden="true" value={guest.website} onChange={(e) => setGuest({ ...guest, website: e.target.value })} />
+          </div>
+          <p className="t-small t-muted" style={{ marginTop: 10 }}>Vos coordonnées servent uniquement à préparer votre séjour.</p>
+        </section>
+      </div>
+
+      <div className="shop-bar">
+        <div className="shop-bar-in">
+          <span className="grow"><b className="t-num">{euros(total)}</b><small>{n ? `${n} option${n > 1 ? "s" : ""} · paiement par virement` : "Choisissez au moins une option"}</small></span>
+          <Button variant="primary" size="lg" disabled={!n || busy} onClick={submit}>{busy ? "Envoi…" : "Commander"}</Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Payment({ shop, pay, onNew, api, shopId }: { shop: PublicShop; pay: PublicPayment; onNew: () => void; api: Api; shopId: string }) {
+  const toast = useToast();
+  const [p, setP] = useState(pay);
+  const o = p.order;
+  const done = o.status === "planifiee";
+  const refresh = () => api.call<PublicPayment>("public_order_get", { shop: shopId, reference: o.reference }).then(setP, () => {});
+  const Row = ({ label, value, big }: { label: string; value: string; big?: boolean }) => (
+    <div className={`pay-row${big ? " big" : ""}`}>
+      <span className="grow"><small>{label}</small><b className="t-num">{value}</b></span>
+      <button type="button" className="btn sm" onClick={() => copy(value.replace(/\s+€$/, ""), toast, `${label} copié`)}><Icon name="copy" size={16} />Copier</button>
+    </div>
+  );
+  return (
+    <div className="shop">
+      <Hero shop={shop} />
+      <div className="shop-body">
+        <section className={`pay-status${done ? " ok" : ""}`}>
+          <span className="pay-status-ic"><Icon name={done ? "check" : "bank"} size={26} /></span>
+          <div>
+            <h2>{o.status === "annulee" ? "Commande annulée" : done ? "Virement reçu, tout est prêt" : "Commande enregistrée"}</h2>
+            <p>{o.status === "annulee" ? "Contactez votre hôte si besoin." : done ? "Vos options sont prévues pour votre séjour. À bientôt !" : "Il ne reste plus qu'à faire le virement. Vos options seront préparées dès sa réception."}</p>
+          </div>
+        </section>
+
+        {o.status === "en_attente" && (
+          <section className="shop-sec">
+            <h2>Virement à effectuer</h2>
+            <div className="pay-card">
+              <Row label="Montant" value={euros(o.total_cents)} big />
+              <Row label="Référence à indiquer" value={o.reference} big />
+              <Row label="Bénéficiaire" value={p.bank.holder} />
+              <Row label="IBAN" value={p.bank.iban} />
+              {p.bank.bic && <Row label="BIC" value={p.bank.bic} />}
+            </div>
+            <p className="t-sub" style={{ margin: "10px 2px 0" }}>Indiquez bien la référence <b>{o.reference}</b> dans le libellé du virement : c'est elle qui permet de retrouver votre commande.</p>
+            {p.bank.note && <p className="t-muted pre" style={{ margin: "8px 2px 0" }}>{p.bank.note}</p>}
+          </section>
+        )}
+
+        <section className="shop-sec">
+          <h2>Votre commande</h2>
+          <div className="card flat">
+            <div className="t-muted" style={{ marginBottom: 10 }}>{o.guest_name} · séjour du {fshort(o.arrival)} au {fshort(o.departure)}</div>
+            {o.items.map((i, k) => (
+              <div key={k} className="pay-line">
+                <span className="shop-item-ic sm"><Icon name={upsellIcon(i.icon)} size={18} /></span>
+                <span className="grow"><b>{i.name}{i.qty > 1 ? ` × ${i.qty}` : ""}</b><small>{fshort(i.date)}{i.time ? ` à ${i.time.replace(":", " h ")}` : ""}</small></span>
+                <b className="t-num">{euros(i.total_cents)}</b>
+              </div>
+            ))}
+            <div className="pay-line total"><span className="grow">Total</span><b className="t-num">{euros(o.total_cents)}</b></div>
+          </div>
+        </section>
+        <div className="stack" style={{ marginTop: 8 }}>
+          {o.status === "en_attente" && <Button block icon="sync" onClick={refresh}>J'ai fait le virement, actualiser</Button>}
+          <Button block variant="ghost" onClick={onNew}>Passer une autre commande</Button>
+        </div>
+      </div>
+    </div>
+  );
+}

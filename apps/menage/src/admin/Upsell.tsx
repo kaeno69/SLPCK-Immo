@@ -1,0 +1,345 @@
+// Upsell (gestionnaire) : commandes des voyageurs, catalogue des prestations,
+// liens publics par logement et coordonnées bancaires pour le virement.
+import React, { useMemo, useState } from "react";
+import { Button, Empty, Field, Icon, Loading, Segmented, useToast } from "@laeti/ui";
+import { euros, fdatetime, fshort, parseEuros, plural, type UpsellItem, type UpsellOrder, type UpsellOverview, type UpsellPlacement, type UpsellTiming } from "@laeti/core";
+import { useApp, useData, useNav } from "../app";
+import { TopBar, copy } from "../shared";
+import { upsellIcon } from "../public/Shop";
+
+export const useUpsell = () => useData<UpsellOverview>("upsell", (api) => api.call("upsell_overview"));
+const WHEN: Record<UpsellTiming, string> = { arrivee: "À l'arrivée", depart: "Au départ", sejour: "Pendant le séjour" };
+const STATUS: Record<UpsellOrder["status"], string> = { en_attente: "Virement attendu", planifiee: "Payée · planifiée", annulee: "Annulée" };
+const STATUS_CLS: Record<UpsellOrder["status"], string> = { en_attente: "a_faire", planifiee: "validee", annulee: "annulee" };
+const ICON_CHOICES = ["sparkle", "gift", "clock", "bed", "baby", "cup", "wine", "car", "key", "chef", "bag", "flower"];
+export const shopUrl = (publicId: string, arrival?: string, departure?: string) =>
+  `${location.origin}${location.pathname}?boutique=${publicId}${arrival ? `&arrivee=${arrival}&depart=${departure}` : ""}`;
+const hh = (t: string | null) => (t ? t.replace(":", " h ") : "");
+
+function Analysis({ o }: { o: UpsellOrder }) {
+  const r = o.reservation;
+  if (!r) return <span className="up-match none"><Icon name="alert" size={15} />Aucune réservation à ces dates</span>;
+  if (r.match === "exacte") return <span className="up-match ok"><Icon name="check" size={15} />Réservation trouvée</span>;
+  return <span className="up-match near"><Icon name="cal" size={15} />Réservation proche{r.start ? ` : ${fshort(r.start)} → ${fshort(r.end)}` : ""}</span>;
+}
+
+export function Upsell() {
+  const nav = useNav();
+  const { data, error } = useUpsell();
+  const [tab, setTab] = useState<"orders" | "catalog" | "links">("orders");
+  return (
+    <div className="page wide upsell">
+      <TopBar title="Upsell" right={tab === "catalog" ? <Button variant="primary" icon="plus" onClick={() => nav.push({ type: "upsellItem" })}>Prestation</Button> : undefined} />
+      <div style={{ marginBottom: 18 }}>
+        <Segmented label="Rubrique" value={tab} onChange={setTab} options={[["orders", "Commandes"], ["catalog", "Catalogue"], ["links", "Liens et virement"]]} />
+      </div>
+      {error && !data ? <Empty title="Upsell indisponible">{error}</Empty> : !data ? <Loading /> :
+        tab === "orders" ? <Orders d={data} /> : tab === "catalog" ? <Catalog d={data} /> : <Links d={data} />}
+    </div>
+  );
+}
+
+// ------------------------------------------------------------ commandes
+
+function Orders({ d }: { d: UpsellOverview }) {
+  const nav = useNav();
+  const [f, setF] = useState<"en_attente" | "planifiee" | "annulee" | "all">("en_attente");
+  const month = d.today.slice(0, 7);
+  const waiting = d.orders.filter((o) => o.status === "en_attente");
+  const cashed = d.orders.filter((o) => o.status === "planifiee" && (o.paid_at ?? "").slice(0, 7) === month);
+  const list = f === "all" ? d.orders : d.orders.filter((o) => o.status === f);
+  return (
+    <>
+      <section className="recap-kpis compta-kpis">
+        <div className="recap-kpi hero"><b>{euros(waiting.reduce((s, o) => s + o.total_cents, 0))}</b><span>{plural(waiting.length, "virement")} à vérifier</span></div>
+        <div className="recap-kpi"><b>{euros(cashed.reduce((s, o) => s + o.total_cents, 0))}</b><span>encaissés ce mois</span></div>
+        <div className="recap-kpi"><b>{cashed.reduce((s, o) => s + o.items.reduce((n, i) => n + i.qty, 0), 0)}</b><span>options vendues ce mois</span></div>
+      </section>
+      <div style={{ margin: "4px 0 14px" }}>
+        <Segmented label="Filtrer" value={f} onChange={setF} options={[["en_attente", `À vérifier${waiting.length ? ` (${waiting.length})` : ""}`], ["planifiee", "Planifiées"], ["annulee", "Annulées"], ["all", "Toutes"]]} />
+      </div>
+      {list.length ? (
+        <div className="up-orders">
+          {list.map((o) => (
+            <button key={o.id} type="button" className="up-order" onClick={() => nav.push({ type: "upsellOrder", id: o.id })}>
+              <div className="row gap-s wrap">
+                <b className="grow up-order-name">{o.guest_name}</b>
+                <span className={`pill ${STATUS_CLS[o.status]}`}>{STATUS[o.status]}</span>
+              </div>
+              <div className="t-sub">{o.property?.name} · {fshort(o.arrival)} → {fshort(o.departure)}</div>
+              <div className="up-order-items">
+                {o.items.map((i, k) => <span key={k} className="up-chip"><Icon name={upsellIcon(i.icon)} size={15} />{i.name}{i.qty > 1 ? ` ×${i.qty}` : ""}</span>)}
+              </div>
+              <div className="row gap-s wrap" style={{ marginTop: 10 }}>
+                <span className="up-ref">{o.reference}</span>
+                {o.status !== "annulee" && <Analysis o={o} />}
+                <b className="t-num up-total">{euros(o.total_cents)}</b>
+              </div>
+            </button>
+          ))}
+        </div>
+      ) : (
+        <div className="card flat"><span className="t-sub">{f === "en_attente" ? "Aucun virement à vérifier. Les nouvelles commandes des voyageurs arrivent ici, avec une notification." : "Aucune commande ici pour l'instant."}</span></div>
+      )}
+    </>
+  );
+}
+
+export function UpsellOrderView({ id }: { id: string }) {
+  const { data } = useUpsell();
+  const o = data?.orders.find((x) => x.id === id);
+  if (!data) return <div className="page"><TopBar title="Commande" back /><Loading /></div>;
+  if (!o) return <div className="page"><TopBar title="Commande" back /><Empty title="Commande introuvable">Elle a peut-être été supprimée.</Empty></div>;
+  return <OrderBody o={o} d={data} />;
+}
+
+function OrderBody({ o, d }: { o: UpsellOrder; d: UpsellOverview }) {
+  const { api, invalidate } = useApp();
+  const nav = useNav();
+  const toast = useToast();
+  const [placed, setPlaced] = useState<UpsellPlacement[] | null>(null);
+  const prop = d.properties.find((p) => p.id === o.property_id);
+  const link = prop ? `${shopUrl(prop.public_id)}&ref=${o.reference}` : "";
+  const message = `Bonjour ${o.guest_name.split(" ")[0]}, merci pour votre commande ${o.reference} (${o.items.map((i) => i.name + (i.qty > 1 ? ` ×${i.qty}` : "")).join(", ")}). `
+    + `Pour la confirmer, merci de faire un virement de ${euros(o.total_cents)} à ${d.bank.holder}, IBAN ${d.bank.iban}${d.bank.bic ? `, BIC ${d.bank.bic}` : ""}, `
+    + `en indiquant la référence ${o.reference}. Suivi de la commande : ${link}`;
+  const confirm_ = async () => {
+    const r = await api.call<{ placements: UpsellPlacement[] }>("upsell_order_confirm", { id: o.id });
+    setPlaced(r.placements); invalidate(); toast("Commande placée sur le planning");
+  };
+  return (
+    <div className="page">
+      <TopBar title={o.guest_name} back />
+      <section className="card">
+        <div className="row gap-s wrap">
+          <span className="up-ref big">{o.reference}</span>
+          <span className={`pill ${STATUS_CLS[o.status]}`}>{STATUS[o.status]}</span>
+        </div>
+        <div className="up-total-big t-num">{euros(o.total_cents)}</div>
+        <div className="t-muted">Commandée le {fdatetime(o.created_at)}{o.paid_at ? ` · virement reçu le ${fdatetime(o.paid_at)}${o.paid_by ? ` (${o.paid_by})` : ""}` : ""}</div>
+      </section>
+
+      <section className="card">
+        <h3 className="t-h">Analyse de la réservation</h3>
+        <div className="row gap-s wrap" style={{ margin: "10px 0 6px" }}><b>{o.property?.name}</b></div>
+        <div className="t-sub">Séjour indiqué : du {fshort(o.arrival)} au {fshort(o.departure)}</div>
+        <div style={{ marginTop: 10 }}><Analysis o={o} /></div>
+        <p className="t-muted" style={{ margin: "10px 0 0" }}>
+          {!o.reservation ? "Aucune réservation du calendrier (Airbnb, Booking…) ne correspond à ces dates. Vérifie avec le voyageur avant de valider."
+            : o.reservation.match === "exacte" ? "Les dates correspondent exactement à une réservation synchronisée depuis le calendrier du logement."
+            : "Une réservation chevauche ces dates sans correspondre exactement : vérifie les dates avec le voyageur."}
+        </p>
+      </section>
+
+      <section className="card">
+        <h3 className="t-h" style={{ marginBottom: 8 }}>Prestations</h3>
+        {o.items.map((i, k) => (
+          <div key={k} className="up-line">
+            <span className="shop-item-ic sm"><Icon name={upsellIcon(i.icon)} size={18} /></span>
+            <div className="grow">
+              <div className="row gap-s"><b className="grow">{i.name}{i.qty > 1 ? ` × ${i.qty}` : ""}</b><b className="t-num">{euros(i.total_cents)}</b></div>
+              <div className="t-sub">{WHEN[i.timing]} · {fshort(i.date)}{i.time ? ` à ${hh(i.time)}` : ""}</div>
+              {i.instructions && <div className="up-instr pre"><Icon name="note" size={15} />{i.instructions}</div>}
+            </div>
+          </div>
+        ))}
+      </section>
+
+      <section className="card">
+        <h3 className="t-h" style={{ marginBottom: 8 }}>Voyageur</h3>
+        <div className="stack" style={{ gap: 6 }}>
+          <b>{o.guest_name}</b>
+          {o.guest_email && <a href={`mailto:${o.guest_email}`}>{o.guest_email}</a>}
+          {o.guest_phone && <a href={`tel:${o.guest_phone.replace(/\s/g, "")}`}>{o.guest_phone}</a>}
+          {o.guest_note && <div className="up-note pre">« {o.guest_note} »</div>}
+        </div>
+      </section>
+
+      {placed && (
+        <section className="card up-placed">
+          <h3 className="t-h">Ajouté au planning</h3>
+          {placed.map((p) => (
+            <button key={p.mission_id} type="button" className="list-item" onClick={() => nav.push({ type: "mission", id: p.mission_id })}>
+              <Icon name="cal" />
+              <span className="grow"><b>{fshort(p.date)} · {p.created ? "nouvelle mission" : "ménage existant"}</b>
+                <span className="t-muted" style={{ display: "block" }}>{p.items.join(", ")}{p.moved ? ` · début décalé ${p.moved}` : ""}{p.cleaner_id ? "" : " · aucun agent attribué"}</span></span>
+              <Icon name="chevron" size={18} />
+            </button>
+          ))}
+        </section>
+      )}
+
+      {!placed && o.status === "planifiee" && o.mission_ids.length > 0 && (
+        <section className="card">
+          <h3 className="t-h" style={{ marginBottom: 6 }}>Sur le planning</h3>
+          {o.mission_ids.map((mid, k) => (
+            <button key={mid} type="button" className="list-item" onClick={() => nav.push({ type: "mission", id: mid })}>
+              <Icon name="cal" /><b className="grow">Mission {k + 1}</b><Icon name="chevron" size={18} />
+            </button>
+          ))}
+        </section>
+      )}
+
+      <div className="stack" style={{ marginTop: 14 }}>
+        {o.status === "en_attente" && <Button variant="primary" size="lg" block icon="check" onClick={confirm_}>Virement reçu : placer sur le planning</Button>}
+        {o.status === "planifiee" && <Button block icon="sync" onClick={confirm_}>Replacer sur le planning</Button>}
+        {o.status === "en_attente" && <Button block icon="message" onClick={() => copy(message, toast, "Message copié")}>Copier le message de paiement</Button>}
+        {o.status !== "annulee" && <Button variant="danger" block onClick={async () => {
+          if (!confirm(`Annuler la commande ${o.reference} ?${o.status === "planifiee" ? " Les prestations sont retirées du planning et l'agent est prévenu." : ""}`)) return;
+          await api.call("upsell_order_cancel", { id: o.id }); invalidate(); toast("Commande annulée");
+        }}>Annuler la commande</Button>}
+        {o.status === "annulee" && <Button variant="danger" block onClick={async () => {
+          if (!confirm("Supprimer définitivement cette commande ?")) return;
+          await api.call("upsell_order_delete", { id: o.id }); invalidate(); toast("Commande supprimée"); nav.back();
+        }}>Supprimer la commande</Button>}
+      </div>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------ catalogue
+
+function Catalog({ d }: { d: UpsellOverview }) {
+  const nav = useNav();
+  if (!d.items.length) return <Empty title="Aucune prestation" action={<Button variant="primary" onClick={() => nav.push({ type: "upsellItem" })}>Créer une prestation</Button>}>Crée les options que tes voyageurs pourront commander : arrivée anticipée, pack de bienvenue, lit bébé…</Empty>;
+  return (
+    <div className="list">
+      {d.items.map((i) => (
+        <button key={i.id} type="button" className="list-item" style={i.active ? undefined : { opacity: .55 }} onClick={() => nav.push({ type: "upsellItem", id: i.id })}>
+          <span className="shop-item-ic"><Icon name={upsellIcon(i.icon)} size={22} /></span>
+          <span className="grow">
+            <b>{i.name}</b>
+            <span className="t-muted" style={{ display: "block" }}>{WHEN[i.timing]}{i.ask_time ? " · heure au choix" : ""}{i.max_qty > 1 ? ` · jusqu'à ${i.max_qty}` : ""} · {i.property_ids.length ? plural(i.property_ids.length, "logement") : "tous les logements"}{i.active ? "" : " · masquée"}</span>
+          </span>
+          <b className="t-num">{euros(i.price_cents)}</b>
+          <Icon name="chevron" size={18} />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function UpsellItemForm({ id }: { id?: string }) {
+  const { data } = useUpsell();
+  if (!data) return <div className="page"><TopBar title="Prestation" back /><Loading /></div>;
+  return <ItemFormBody key={id ?? "new"} d={data} it={data.items.find((x) => x.id === id)} />;
+}
+
+function ItemFormBody({ d, it }: { d: UpsellOverview; it?: UpsellItem }) {
+  const { api, invalidate } = useApp();
+  const nav = useNav();
+  const toast = useToast();
+  const [f, setF] = useState({
+    name: it?.name ?? "", price: it ? (it.price_cents / 100).toFixed(2).replace(".", ",") : "", icon: it?.icon ?? "gift",
+    timing: (it?.timing ?? "arrivee") as UpsellTiming, ask_time: it?.ask_time ?? false, max_qty: String(it?.max_qty ?? 1),
+    description: it?.description ?? "", instructions: it?.agent_instructions ?? "", props: it?.property_ids ?? [], active: it?.active ?? true,
+  });
+  const all = !f.props.length;
+  return (
+    <div className="page">
+      <TopBar title={it ? it.name : "Nouvelle prestation"} back />
+      <section className="card">
+        <Field label="Nom"><input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Ex. : Arrivée anticipée" /></Field>
+        <div className="grid-2">
+          <Field label="Prix"><span className="euro-input"><input inputMode="decimal" value={f.price} onChange={(e) => setF({ ...f, price: e.target.value })} placeholder="25" aria-label="Prix en euros" /><span>€</span></span></Field>
+          <Field label="Quantité maximum" hint="1 pour une option simple, 7 pour « par nuit »…"><input type="number" min={1} max={20} value={f.max_qty} onChange={(e) => setF({ ...f, max_qty: e.target.value })} /></Field>
+        </div>
+        <div className="field"><span>Icône</span>
+          <div className="up-icons" role="radiogroup" aria-label="Icône">
+            {ICON_CHOICES.map((ic) => <button key={ic} type="button" role="radio" aria-checked={f.icon === ic} aria-label={ic} className="up-icon" onClick={() => setF({ ...f, icon: ic })}><Icon name={upsellIcon(ic)} size={22} /></button>)}
+          </div>
+        </div>
+        <div className="field"><span>Quand</span>
+          <Segmented label="Quand" value={f.timing} onChange={(v) => setF({ ...f, timing: v })} options={[["arrivee", "À l'arrivée"], ["depart", "Au départ"], ["sejour", "Pendant le séjour"]]} />
+          <small>{f.timing === "arrivee" ? "Ajoutée au ménage qui précède l'arrivée du voyageur." : f.timing === "depart" ? "Ajoutée au ménage du jour du départ (un départ tardif décale son heure de début)." : "Le voyageur choisit le jour : une mission dédiée est créée ce jour-là."}</small>
+        </div>
+        <label className="check"><input type="checkbox" checked={f.ask_time} onChange={(e) => setF({ ...f, ask_time: e.target.checked })} /><span>Le voyageur choisit une heure</span></label>
+      </section>
+      <section className="card">
+        <Field label="Description pour le voyageur" hint="Ce qu'il voit sur la page publique."><textarea value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} placeholder="Accédez au logement dès midi au lieu de 15 h." /></Field>
+        <Field label="Consignes précises pour l'agent" hint="Affichées sur sa mission avec l'icône Upsell : où trouver le matériel, quoi installer, quand."><textarea style={{ minHeight: 130 }} value={f.instructions} onChange={(e) => setF({ ...f, instructions: e.target.value })} placeholder="Prendre 1 bouteille et 1 boîte de chocolats dans le placard réserve. Disposer sur la table du séjour…" /></Field>
+      </section>
+      <section className="card">
+        <div className="field"><span>Logements</span>
+          <div className="pick-row">
+            <button type="button" className="pick-opt" aria-pressed={all} onClick={() => setF({ ...f, props: [] })}>Tous</button>
+            {d.properties.map((p) => (
+              <button key={p.id} type="button" className="pick-opt" aria-pressed={f.props.includes(p.id)}
+                onClick={() => setF({ ...f, props: f.props.includes(p.id) ? f.props.filter((x) => x !== p.id) : [...f.props, p.id] })}>{p.name}</button>
+            ))}
+          </div>
+        </div>
+        <label className="check"><input type="checkbox" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} /><span>Visible sur la page publique</span></label>
+      </section>
+      <Button variant="primary" size="lg" block style={{ marginTop: 14 }} onClick={async () => {
+        const c = parseEuros(f.price);
+        if (c === null || c < 0) throw new Error("Prix invalide : écris par exemple 25 ou 12,50");
+        await api.call("upsell_item_save", { id: it?.id, name: f.name.trim(), price_cents: c, icon: f.icon, timing: f.timing, ask_time: f.ask_time,
+          max_qty: Number(f.max_qty) || 1, description: f.description.trim(), agent_instructions: f.instructions.trim(), property_ids: f.props, active: f.active });
+        invalidate(); toast("Prestation enregistrée"); nav.back();
+      }}>Enregistrer</Button>
+      {it && <Button variant="danger" block style={{ marginTop: 8 }} onClick={async () => {
+        if (!confirm(`Supprimer « ${it.name} » ? Les commandes déjà passées ne changent pas.`)) return;
+        await api.call("upsell_item_delete", { id: it.id }); invalidate(); toast("Prestation supprimée"); nav.back();
+      }}>Supprimer</Button>}
+    </div>
+  );
+}
+
+// ------------------------------------------------------------ liens publics et virement
+
+function Links({ d }: { d: UpsellOverview }) {
+  const { api, invalidate } = useApp();
+  const toast = useToast();
+  const [b, setB] = useState({ holder: d.bank.holder, iban: d.bank.iban, bic: d.bank.bic, note: d.bank.note, intro: d.bank.intro });
+  const dirty = JSON.stringify(b) !== JSON.stringify({ holder: d.bank.holder, iban: d.bank.iban, bic: d.bank.bic, note: d.bank.note, intro: d.bank.intro });
+  const byProp = useMemo(() => new Map(d.properties.map((p) => [p.id, d.reservations.filter((r) => r.property_id === p.id).slice(0, 4)])), [d]);
+  const ready = !!(d.bank.iban && d.bank.holder);
+  return (
+    <div className="compta-cols">
+      <section>
+        <h2 className="recap-h2">Liens publics</h2>
+        {!ready && <div className="card flat" style={{ marginBottom: 12 }}><span className="t-sub">Renseigne d'abord les coordonnées bancaires : la page publique n'accepte les commandes qu'une fois l'IBAN enregistré.</span></div>}
+        <div className="stack">
+          {d.properties.map((p) => (
+            <div key={p.id} className="card">
+              <div className="row gap-s wrap"><b className="grow">{p.name}</b></div>
+              <div className="up-link t-num">{shopUrl(p.public_id).replace(/^https?:\/\//, "")}</div>
+              <div className="row gap-s wrap">
+                <Button size="sm" icon="copy" onClick={() => copy(shopUrl(p.public_id), toast)}>Copier le lien</Button>
+                <a className="btn sm" href={shopUrl(p.public_id)} target="_blank" rel="noreferrer"><Icon name="ext" size={16} />Ouvrir</a>
+              </div>
+              {(byProp.get(p.id) ?? []).length > 0 && (
+                <div className="up-resv">
+                  <div className="t-small t-muted" style={{ marginBottom: 4 }}>Prochaines réservations du calendrier : lien avec les dates déjà remplies</div>
+                  {byProp.get(p.id)!.map((r) => (
+                    <div key={r.id} className="row gap-s">
+                      <span className="grow t-sub">{fshort(r.start)} → {fshort(r.end)}</span>
+                      <button type="button" className="btn sm ghost" onClick={() => copy(shopUrl(p.public_id, r.start, r.end), toast)}><Icon name="copy" size={15} />Copier</button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      </section>
+      <section>
+        <h2 className="recap-h2">Virement</h2>
+        <div className="card">
+          {!d.can_edit_bank && <p className="t-sub" style={{ marginTop: 0 }}>Seul l'administrateur principal peut modifier les coordonnées bancaires.</p>}
+          <fieldset disabled={!d.can_edit_bank} style={{ border: 0, padding: 0, margin: 0 }}>
+            <Field label="Titulaire du compte"><input value={b.holder} onChange={(e) => setB({ ...b, holder: e.target.value })} placeholder="SLPCK CORP" /></Field>
+            <Field label="IBAN"><input value={b.iban} onChange={(e) => setB({ ...b, iban: e.target.value })} placeholder="FR76 …" autoComplete="off" /></Field>
+            <Field label="BIC"><input value={b.bic} onChange={(e) => setB({ ...b, bic: e.target.value })} placeholder="AGRIFRPP" autoComplete="off" /></Field>
+            <Field label="Message sous le virement (facultatif)"><textarea value={b.note} onChange={(e) => setB({ ...b, note: e.target.value })} placeholder="Le virement instantané est le plus rapide." /></Field>
+            <Field label="Texte d'accueil de la page publique"><textarea value={b.intro} onChange={(e) => setB({ ...b, intro: e.target.value })} placeholder="Choisissez vos options, nous préparons tout avant votre arrivée." /></Field>
+            <Button variant="primary" block disabled={!dirty} icon="bank" onClick={async () => {
+              await api.call("upsell_settings_save", b); invalidate(); toast("Coordonnées enregistrées");
+            }}>Enregistrer</Button>
+          </fieldset>
+        </div>
+      </section>
+    </div>
+  );
+}

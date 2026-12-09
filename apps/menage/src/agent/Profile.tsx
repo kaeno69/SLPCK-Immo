@@ -1,8 +1,6 @@
 import React, { useState } from "react";
 import { Avatar, Icon, Thumb, useToast } from "@laeti/ui";
-import { propDept, departements, local, pickFiles, squareImage } from "@laeti/core";
-import { DeptTag } from "../dept";
-import { useMine } from "./AgentApp";
+import { local, pickFiles, squareImage } from "@laeti/core";
 import { useProps } from "./Reports";
 import { useApp } from "../app";
 import { SettingsCards, TopBar } from "../shared";
@@ -13,8 +11,6 @@ export function Profile() {
   const toast = useToast();
   const [avatar, setAvatar] = useState(local.get("laeti_avatar", ""));
   const props = useProps();
-  const { data: mine } = useMine();
-  const myDepts = mine?.departments?.length ? mine.departments : props ? departements(props) : [];
   return (
     <div className="page">
       <TopBar title="Profil" />
@@ -27,8 +23,7 @@ export function Profile() {
           <Avatar name={me.name} src={avatar} size={76} />
           <span className="avatar-edit"><Icon name="cam" size={16} /></span>
         </button>
-        <div className="grow"><div className="t-title">{me.name}</div><div className="t-sub">{me.account.name}</div>
-          {myDepts.length > 0 && <div className="row gap-s wrap" style={{ marginTop: 6 }}>{myDepts.map((d) => <DeptTag key={d} d={d} />)}</div>}</div>
+        <div className="grow"><div className="t-title">{me.name}</div><div className="t-sub">{me.account.name}</div></div>
       </section>
       {props && (
         <section style={{ marginBottom: 18 }}>
@@ -36,7 +31,7 @@ export function Profile() {
           {props.length ? <div className="list">{props.map((p) => (
             <div key={p.id} className="list-item" style={{ cursor: "default" }}>
               <Thumb url={p.photo_url} />
-              <div className="grow"><div className="row gap-s"><b>{p.name}</b>{propDept(p) && <DeptTag d={propDept(p)!} />}</div><div className="t-muted">{p.address}</div></div>
+              <div className="grow"><b>{p.name}</b><div className="t-muted">{p.address}</div></div>
             </div>
           ))}</div> : <div className="card flat"><span className="t-sub">Aucun logement ne t'est attribué pour l'instant. Demande à ton gestionnaire.</span></div>}
         </section>

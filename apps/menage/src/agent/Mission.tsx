@@ -6,6 +6,7 @@ import {
 } from "@laeti/core";
 import { useApp, useData, useNav } from "../app";
 import { TopBar } from "../shared";
+import { UpsellTasks } from "../upsell";
 
 export const useMission = (id: string) =>
   useData<MissionDetail>(`m:${id}`, (api) => (id === "none" ? Promise.resolve(undefined as unknown as MissionDetail) : api.call("mission_get", { id }).then((r) => r.mission)));
@@ -51,6 +52,7 @@ export function MissionView({ id }: { id: string }) {
       </div>
 
       {m.description && <div className="notice" style={{ marginTop: 16 }}><Icon name="note" /><div><b>Consignes de la mission</b><div className="pre" style={{ color: "var(--ink)", fontWeight: 400, marginTop: 2 }}>{m.description}</div></div></div>}
+      <UpsellTasks m={m} />
 
       {m.status === "a_faire" && (
         <Button variant="primary" size="lg" block icon="play" style={{ marginTop: 18 }} onClick={async () => {

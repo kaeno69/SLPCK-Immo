@@ -50,19 +50,11 @@ export const plural = (n: number, one: string, many = one + "s") => `${n} ${n > 
 /** Numéro au format international pour WhatsApp (France par défaut) */
 export const waPhone = (p?: string) => (p || "").replace(/[^\d+]/g, "").replace(/^\+/, "").replace(/^0/, "33");
 
-/** Département à partir du code postal de l'adresse : « 69 », « 2A », « 974 »… */
-export function departement(address?: string | null): string | null {
-  const m = /\b(\d{5})\b/.exec(address ?? "");
-  if (!m) return null;
-  const cp = m[1];
-  if (cp.startsWith("97") || cp.startsWith("98")) return cp.slice(0, 3);
-  if (cp.startsWith("20")) return +cp < 20200 ? "2A" : "2B";
-  return cp.slice(0, 2);
+/** 2450 → « 24,50 € » */
+export const euros = (c: number) => (c / 100).toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
+/** « 24,5 » ou « 24.50 » → 2450 (centimes) ; null si illisible */
+export function parseEuros(v: string): number | null {
+  const t = v.replace(/\s|€/g, "").replace(",", ".");
+  if (!/^-?\d+(\.\d{0,2})?$/.test(t)) return null;
+  return Math.round(parseFloat(t) * 100);
 }
-/** Département d'un logement : celui choisi dans sa fiche, sinon celui du code postal */
-export const propDept = (p: { department?: string | null; address?: string | null }) => p.department || departement(p.address);
-/** Départements distincts d'une liste de logements, triés */
-export const departements = (props: { department?: string | null; address?: string | null }[]) =>
-  [...new Set(props.map(propDept).filter((d): d is string => !!d))].sort();
-/** Départements proposés d'office dans la fiche d'un logement */
-export const DEPARTEMENTS_PROPOSES: [string, string][] = [["69", "Rhône"], ["42", "Loire"], ["01", "Ain"]];

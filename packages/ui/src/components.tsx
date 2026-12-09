@@ -183,9 +183,11 @@ export function KeyTag({ m, onClick, compact, extra, today }: { m: Mission; onCl
             {special && <span className="pill flag" style={{ marginBottom: 4 }}>Mission particulière</span>}
             <span className="keytag-title" style={{ display: "block" }}>{missionTitle(m)}</span>
           </span>
+          {!!m.upsells?.length && <span className="up-badge" title="Prestations Upsell à réaliser"><Icon name="gift" size={14} />Upsell{m.upsells.length > 1 ? ` ×${m.upsells.length}` : ""}</span>}
           {m.status !== "a_faire" && <StatusPill status={m.status} />}
         </span>
         {special && <span className="meta"><Icon name="home" />{m.property?.name}</span>}
+        {!!m.upsells?.length && !compact && <span className="meta up-meta"><Icon name="gift" />{m.upsells.map((u) => u.name + (u.qty > 1 ? ` ×${u.qty}` : "") + (u.time ? ` (${u.time.replace(":", " h ")})` : "")).join(" · ")}</span>}
         {m.next_checkin && m.status !== "annulee" && (
           <span className={`meta${sameDay ? " arrival" : ""}`}><Icon name="key" />{sameDay ? "Voyageurs attendus le jour même" : `Prochaine arrivée ${new Date(m.next_checkin + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" })}`}</span>
         )}
@@ -198,17 +200,39 @@ export function KeyTag({ m, onClick, compact, extra, today }: { m: Mission; onCl
 // ------------------------------------------------------------ navigation par onglets
 
 export interface TabDef { key: string; label: string; icon: IconName; badge?: number; /** libellé court pour la barre du bas */ short?: string }
-export function TabBar({ tabs, current, onSelect, brand }: { tabs: TabDef[]; current: string; onSelect: (k: string) => void; brand?: React.ReactNode }) {
-  const items = (short: boolean) => tabs.map((t) => (
-    <button key={t.key} type="button" className="tab" aria-current={current === t.key ? "page" : undefined} onClick={() => onSelect(t.key)}>
+export function TabBar({ tabs, current, onSelect, brand, mobileMax = 6 }: { tabs: TabDef[]; current: string; onSelect: (k: string) => void; brand?: React.ReactNode; mobileMax?: number }) {
+  const [more, setMore] = useState(false);
+  const item = (t: TabDef, short: boolean, onClick = () => onSelect(t.key)) => (
+    <button key={t.key} type="button" className="tab" aria-current={current === t.key ? "page" : undefined} onClick={onClick}>
       <span className="ic"><Icon name={t.icon} /></span><span>{short ? t.short ?? t.label : t.label}</span>
       {!!t.badge && <span className="badge">{t.badge}</span>}
     </button>
-  ));
+  );
+  // Sur téléphone, au-delà de mobileMax onglets, les derniers passent dans « Plus »
+  const overflow = tabs.length > mobileMax;
+  const visible = overflow ? tabs.slice(0, mobileMax - 1) : tabs;
+  const hidden = overflow ? tabs.slice(mobileMax - 1) : [];
+  const hiddenOn = hidden.find((t) => t.key === current);
+  const hiddenBadge = hidden.reduce((n, t) => n + (t.badge || 0), 0);
   return (
     <>
-      <nav className="tabbar" aria-label="Navigation"><div className="tabbar-in">{items(true)}</div></nav>
-      <nav className="side" aria-label="Navigation">{brand}{items(false)}</nav>
+      <nav className="tabbar" aria-label="Navigation"><div className="tabbar-in">
+        {visible.map((t) => item(t, true))}
+        {overflow && item({ key: hiddenOn ? hiddenOn.key : "__more", label: hiddenOn ? hiddenOn.short ?? hiddenOn.label : "Plus", icon: hiddenOn ? hiddenOn.icon : "dots", badge: hiddenBadge || undefined }, false, () => setMore(true))}
+      </div></nav>
+      <nav className="side" aria-label="Navigation">{brand}{tabs.map((t) => item(t, false))}</nav>
+      {more && (
+        <Sheet title="Plus" onClose={() => setMore(false)}>
+          <div className="list">
+            {hidden.map((t) => (
+              <button key={t.key} type="button" className="list-item" aria-current={current === t.key ? "page" : undefined} onClick={() => { setMore(false); onSelect(t.key); }}>
+                <span className="more-ic"><Icon name={t.icon} /></span><b className="grow">{t.label}</b>
+                {!!t.badge && <span className="badge static">{t.badge}</span>}<Icon name="chevron" />
+              </button>
+            ))}
+          </div>
+        </Sheet>
+      )}
     </>
   );
 }
