@@ -164,7 +164,10 @@ export interface UpsellItem {
   id: string; name: string; description: string; agent_instructions: string; price_cents: number; icon: string;
   timing: UpsellTiming; ask_time: boolean; max_qty: number; property_ids: string[]; active: boolean; position: number;
   category: string; min_nights: number; lead_days: number; date_from: string | null; date_to: string | null; check_turnover: boolean;
+  /** Prix selon l'heure choisie (ex. arrivée anticipée) ; vide = prix unique */
+  time_slots: TimeSlot[];
 }
+export interface TimeSlot { time: string; price_cents: number }
 export interface UpsellLine {
   item_id: string; name: string; icon: string; timing: UpsellTiming; qty: number; unit_cents: number; total_cents: number;
   date: string; time: string | null; description: string; instructions: string;
@@ -173,6 +176,8 @@ export interface UpsellLine {
 export interface UpsellEntry {
   order_id: string; reference: string; item_id: string; name: string; icon: string; qty: number; timing: UpsellTiming;
   date: string; time: string | null; instructions: string; guest_name: string; guest_note: string; arrival: string; departure: string;
+  /** Montant payé pour cette prestation */
+  total_cents?: number;
 }
 export interface UpsellOrder {
   id: string; property_id: string; reference: string; guest_name: string; guest_email: string; guest_phone: string;
@@ -196,7 +201,7 @@ export interface PublicShop {
   /** Lien personnel d'une réservation (…&resa=) : dates de la réservation, non modifiables */
   stay: { arrival: string; departure: string } | null;
 }
-export type PublicItem = Pick<UpsellItem, "id" | "name" | "description" | "price_cents" | "icon" | "timing" | "ask_time" | "max_qty" | "category">;
+export type PublicItem = Pick<UpsellItem, "id" | "name" | "description" | "price_cents" | "icon" | "timing" | "ask_time" | "max_qty" | "category" | "time_slots">;
 export interface PublicOrder {
   reference: string; status: UpsellStatus; guest_name: string; arrival: string; departure: string; total_cents: number; created_at: string;
   items: { name: string; icon: string; qty: number; unit_cents: number; total_cents: number; date: string; time: string | null }[];

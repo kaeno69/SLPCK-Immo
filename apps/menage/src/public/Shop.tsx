@@ -91,7 +91,13 @@ function Order({ shop, api, shopId, resaId, onDone }: { shop: PublicShop; api: A
     for (const i of items ?? []) g.set(i.category, [...(g.get(i.category) ?? []), i]);
     return [...g.entries()];
   }, [items]);
-  const total = (items ?? []).reduce((s, i) => s + (picks[i.id] ? i.price_cents * picks[i.id].qty : 0), 0);
+  // Prix d'une option : celui du créneau choisi quand l'option a des créneaux (calculé, jamais saisi)
+  const unitOf = (i: PublicItem, p?: Pick) => {
+    if (!i.time_slots?.length) return i.price_cents;
+    return i.time_slots.find((x) => x.time === p?.time)?.price_cents ?? null;
+  };
+  const total = (items ?? []).reduce((s, i) => s + (picks[i.id] ? (unitOf(i, picks[i.id]) ?? 0) * picks[i.id].qty : 0), 0);
+  const missingSlot = (items ?? []).some((i) => picks[i.id] && i.time_slots?.length && unitOf(i, picks[i.id]) === null);
   const n = Object.keys(picks).length;
   const toggle = (id: string) => setPicks((p) => { const c = { ...p }; if (c[id]) delete c[id]; else c[id] = { qty: 1, time: "", date: "" }; return c; });
   const set = (id: string, k: keyof Pick, v: string | number) => setPicks((p) => ({ ...p, [id]: { ...p[id], [k]: v } }));
@@ -153,9 +159,23 @@ function Order({ shop, api, shopId, resaId, onDone }: { shop: PublicShop; api: A
                             {it.description && <span className="shop-item-desc">{it.description}</span>}
                             <span className="shop-item-when">{TIMING[it.timing]}</span>
                           </span>
-                          <b className="t-num shop-price">{euros(it.price_cents)}</b>
+                          <b className="t-num shop-price">{it.time_slots?.length
+                            ? (p && unitOf(it, p) !== null ? euros(unitOf(it, p)!) : <><small>dès</small> {euros(Math.min(...it.time_slots.map((x) => x.price_cents)))}</>)
+                            : euros(it.price_cents)}</b>
                         </label>
-                        {p && (it.max_qty > 1 || it.ask_time || it.timing === "sejour") && (
+                        {p && it.time_slots?.length > 0 && (
+                          <div className="shop-slots" role="radiogroup" aria-label={it.timing === "depart" ? "Heure de départ" : "Heure d'arrivée"}>
+                            <span className="shop-slots-label">{it.timing === "depart" ? "Choisissez votre heure de départ" : "Choisissez votre heure d'arrivée"}</span>
+                            <div className="shop-slots-grid">
+                              {it.time_slots.map((x) => (
+                                <button key={x.time} type="button" role="radio" aria-checked={p.time === x.time} className="shop-slot" onClick={() => set(it.id, "time", x.time)}>
+                                  <b>{x.time.replace(":", " h ")}</b><span className="t-num">{euros(x.price_cents)}</span>
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                        {p && (it.max_qty > 1 || (it.ask_time && !it.time_slots?.length) || it.timing === "sejour") && (
                           <div className="shop-item-opts">
                             {it.max_qty > 1 && (
                               <div className="field"><span>Quantité</span>
@@ -174,7 +194,7 @@ function Order({ shop, api, shopId, resaId, onDone }: { shop: PublicShop; api: A
                                 </select>
                               </label>
                             )}
-                            {it.ask_time && (
+                            {it.ask_time && !it.time_slots?.length && (
                               <label className="field"><span>{it.timing === "arrivee" ? "Heure d'arrivée" : it.timing === "depart" ? "Heure de départ" : "Heure"}</span>
                                 <select value={p.time} onChange={(e) => set(it.id, "time", e.target.value)}>
                                   <option value="">Choisir…</option>
@@ -202,8 +222,8 @@ function Order({ shop, api, shopId, resaId, onDone }: { shop: PublicShop; api: A
                   <div key={i.id} className="pay-line">
                     <span className="shop-item-ic sm"><Icon name={upsellIcon(i.icon)} size={18} /></span>
                     <span className="grow"><b>{i.name}{p.qty > 1 ? ` × ${p.qty}` : ""}</b>
-                      <small>{p.qty > 1 ? `${euros(i.price_cents)} l'unité · ` : ""}{TIMING[i.timing]}{p.date ? ` · ${fshort(p.date)}` : ""}{p.time ? ` à ${p.time.replace(":", " h ")}` : ""}</small></span>
-                    <b className="t-num">{euros(i.price_cents * p.qty)}</b>
+                      <small>{p.qty > 1 && unitOf(i, p) !== null ? `${euros(unitOf(i, p)!)} l'unité · ` : ""}{TIMING[i.timing]}{p.date ? ` · ${fshort(p.date)}` : ""}{p.time ? ` à ${p.time.replace(":", " h ")}` : i.time_slots?.length ? " · heure à choisir" : ""}</small></span>
+                    <b className="t-num">{unitOf(i, p) !== null ? euros(unitOf(i, p)! * p.qty) : "—"}</b>
                   </div>
                 );
               })}
@@ -231,8 +251,8 @@ function Order({ shop, api, shopId, resaId, onDone }: { shop: PublicShop; api: A
 
       <div className="shop-bar">
         <div className="shop-bar-in">
-          <span className="grow"><b className="t-num">{euros(total)}</b><small>{loadErr ? "Aucune réservation trouvée" : n ? `${n} option${n > 1 ? "s" : ""} · paiement par virement` : datesOk ? "Cochez au moins une option" : "Choisissez vos dates"}</small></span>
-          <Button variant="primary" size="lg" disabled={!n || busy || !items || !!loadErr} onClick={submit}>{busy ? "Envoi…" : "Payer par virement"}</Button>
+          <span className="grow"><b className="t-num">{euros(total)}</b><small>{loadErr ? "Aucune réservation trouvée" : missingSlot ? "Choisissez l'heure de votre option" : n ? `${n} option${n > 1 ? "s" : ""} · paiement par virement` : datesOk ? "Cochez au moins une option" : "Choisissez vos dates"}</small></span>
+          <Button variant="primary" size="lg" disabled={!n || busy || !items || !!loadErr || missingSlot} onClick={submit}>{busy ? "Envoi…" : "Payer par virement"}</Button>
         </div>
       </div>
     </div>

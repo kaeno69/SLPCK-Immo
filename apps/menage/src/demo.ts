@@ -207,9 +207,10 @@ export function demoTransport(role: "admin" | "cleaner"): Transport {
     { id: "r3", property_id: "p1", start: addDays(today, 9), end: addDays(today, 12) }, { id: "r4", property_id: "p2", start: addDays(today, 1), end: addDays(today, 5) },
     { id: "r5", property_id: "p2", start: addDays(today, 6), end: addDays(today, 9) }, { id: "r6", property_id: "p3", start: addDays(today, 4), end: addDays(today, 7) },
   ];
-  const I = (o: any) => ({ id: uid(), description: "", agent_instructions: "", icon: "sparkle", timing: "arrivee", ask_time: false, max_qty: 1, property_ids: [], active: true, position: 0, category: "Services", min_nights: 0, lead_days: 1, date_from: null, date_to: null, check_turnover: false, ...o });
+  const I = (o: any) => ({ id: uid(), description: "", agent_instructions: "", icon: "sparkle", timing: "arrivee", ask_time: false, max_qty: 1, property_ids: [], active: true, position: 0, category: "Services", min_nights: 0, lead_days: 1, date_from: null, date_to: null, check_turnover: false, time_slots: [] as any[], ...o });
   const items: any[] = [
-    I({ name: "Arrivée anticipée", category: "Arrivée et départ", check_turnover: true, icon: "clock", price_cents: 2500, ask_time: true, description: "Accédez au logement dès midi au lieu de 15 h.", agent_instructions: "Le ménage doit être entièrement terminé avant l'heure d'arrivée indiquée. En cas de retard, prévenir Matthis immédiatement." }),
+    I({ name: "Arrivée anticipée", category: "Arrivée et départ", check_turnover: true, icon: "clock", price_cents: 1000, ask_time: true,
+      time_slots: [{ time: "12:00", price_cents: 4000 }, { time: "13:00", price_cents: 3000 }, { time: "14:00", price_cents: 2000 }, { time: "15:00", price_cents: 1000 }], description: "Accédez au logement dès midi au lieu de 15 h.", agent_instructions: "Le ménage doit être entièrement terminé avant l'heure d'arrivée indiquée. En cas de retard, prévenir Matthis immédiatement." }),
     I({ name: "Départ tardif", category: "Arrivée et départ", check_turnover: true, icon: "clock", price_cents: 2500, timing: "depart", ask_time: true, description: "Profitez du logement jusqu'à 14 h le jour du départ.", agent_instructions: "Ne pas entrer dans le logement avant l'heure de départ indiquée. Le ménage commence après." }),
     I({ name: "Pack bienvenue", category: "Gourmandises", icon: "gift", price_cents: 1800, description: "Une bouteille de vin de la région, des chocolats et du café pour votre arrivée.", agent_instructions: "Prendre 1 bouteille de Côtes-du-Rhône et 1 boîte de chocolats dans le placard réserve. Disposer sur la table du séjour avec la carte de bienvenue. Photo du pack installé obligatoire." }),
     I({ name: "Lit bébé", category: "Confort", icon: "baby", price_cents: 1500, description: "Lit parapluie installé avec draps, pour les moins de 3 ans.", agent_instructions: "Lit parapluie dans le placard du couloir. Le monter dans la chambre, côté fenêtre. Drap housse bébé dans le sac blanc." }),
@@ -218,7 +219,8 @@ export function demoTransport(role: "admin" | "cleaner"): Transport {
   ].map((x, i) => ({ ...x, position: i }));
   const line = (name: string, o: any, qty = 1, time: string | null = null, date?: string) => {
     const it = items.find((x) => x.name === name);
-    return { item_id: it.id, name: it.name, icon: it.icon, timing: it.timing, qty, unit_cents: it.price_cents, total_cents: it.price_cents * qty, date: date ?? (it.timing === "depart" ? o.departure : o.arrival), time, description: it.description, instructions: it.agent_instructions };
+    const unit = it.time_slots?.length ? (it.time_slots.find((x: any) => x.time === time)?.price_cents ?? (() => { throw new Error(`Choisissez une heure pour « ${it.name} »`); })()) : it.price_cents;
+    return { item_id: it.id, name: it.name, icon: it.icon, timing: it.timing, qty, unit_cents: unit, total_cents: unit * qty, date: date ?? (it.timing === "depart" ? o.departure : o.arrival), time, description: it.description, instructions: it.agent_instructions };
   };
   const O = (o: any, lines: [string, number?, string?, string?][]) => {
     const order = { id: uid(), guest_email: "", guest_phone: "", guest_note: "", status: "en_attente", paid_at: null, paid_by: null, signaled_at: null, decided_at: null, decided_by: null, refuse_reason: "", mission_ids: [] as string[], created_mission_ids: [] as string[], reservation_id: null, ...o };
@@ -227,8 +229,8 @@ export function demoTransport(role: "admin" | "cleaner"): Transport {
     return order;
   };
   const orders: any[] = [
-    O({ reference: "SLP-7KQ4M", property_id: "p1", guest_name: "Julie Bernard", guest_email: "julie.bernard@example.fr", guest_phone: "06 45 12 78 90", arrival: addDays(today, 3), departure: addDays(today, 8), guest_note: "Nous arrivons en train, vers 12 h 30.", status: "signale", signaled_at: new Date(Date.now() - 1 * 3600e3).toISOString(), created_at: new Date(Date.now() - 3 * 3600e3).toISOString() },
-      [["Pack bienvenue"], ["Arrivée anticipée", 1, "12:30"], ["Place de parking", 2]]),
+    O({ reference: "SLP-7KQ4M", property_id: "p1", guest_name: "Julie Bernard", guest_email: "julie.bernard@example.fr", guest_phone: "06 45 12 78 90", arrival: addDays(today, 3), departure: addDays(today, 8), guest_note: "Nous arrivons en train, vers 13 h.", status: "signale", signaled_at: new Date(Date.now() - 1 * 3600e3).toISOString(), created_at: new Date(Date.now() - 3 * 3600e3).toISOString() },
+      [["Pack bienvenue"], ["Arrivée anticipée", 1, "13:00"], ["Place de parking", 2]]),
     O({ reference: "SLP-H2D9R", property_id: "p2", guest_name: "Thomas Leroy", guest_email: "t.leroy@example.com", arrival: addDays(today, 12), departure: addDays(today, 15), created_at: new Date(Date.now() - 26 * 3600e3).toISOString() },
       [["Ménage en cours de séjour", 1, "11:00", addDays(today, 13)]]),
     O({ reference: "SLP-4XN7P", property_id: "p1", guest_name: "Marc Dubois", guest_phone: "07 81 22 45 10", arrival: today, departure: addDays(today, 2), guest_note: "Bébé de 8 mois.", created_at: new Date(Date.now() - 50 * 3600e3).toISOString() },
@@ -237,7 +239,7 @@ export function demoTransport(role: "admin" | "cleaner"): Transport {
   const place = (o: any) => {
     const out = new Map<string, any>();
     for (const it of o.items) {
-      const entry = { order_id: o.id, reference: o.reference, item_id: it.item_id, name: it.name, icon: it.icon, qty: it.qty, timing: it.timing, date: it.date, time: it.time, instructions: it.instructions || it.description, guest_name: o.guest_name, guest_note: o.guest_note, arrival: o.arrival, departure: o.departure };
+      const entry = { order_id: o.id, reference: o.reference, item_id: it.item_id, name: it.name, icon: it.icon, qty: it.qty, timing: it.timing, date: it.date, time: it.time, instructions: it.instructions || it.description, total_cents: it.total_cents, guest_name: o.guest_name, guest_note: o.guest_note, arrival: o.arrival, departure: o.departure };
       const live = missions.filter((m) => m.property_id === o.property_id && m.status !== "annulee");
       let m = it.timing === "depart" ? live.find((x) => x.kind === "menage" && x.date === o.departure)
         : it.timing === "arrivee" ? sorted(live.filter((x) => x.kind === "menage" && x.date <= o.arrival && x.date >= addDays(o.arrival, -14))).pop()
@@ -312,7 +314,7 @@ export function demoTransport(role: "admin" | "cleaner"): Transport {
     }),
     upsell_item_save: (b: any) => {
       if (!b.name) throw new Error("Donne un nom à la prestation");
-      const row = { category: b.category ?? "", min_nights: b.min_nights ?? 0, lead_days: b.lead_days ?? 0, date_from: b.date_from ?? null, date_to: b.date_to ?? null, check_turnover: !!b.check_turnover, name: b.name, price_cents: b.price_cents, description: b.description, agent_instructions: b.agent_instructions, icon: b.icon, timing: b.timing, ask_time: !!b.ask_time, max_qty: b.max_qty, property_ids: b.property_ids ?? [], active: b.active !== false };
+      const row = { time_slots: b.time_slots ?? [], category: b.category ?? "", min_nights: b.min_nights ?? 0, lead_days: b.lead_days ?? 0, date_from: b.date_from ?? null, date_to: b.date_to ?? null, check_turnover: !!b.check_turnover, name: b.name, price_cents: b.price_cents, description: b.description, agent_instructions: b.agent_instructions, icon: b.icon, timing: b.timing, ask_time: !!b.ask_time, max_qty: b.max_qty, property_ids: b.property_ids ?? [], active: b.active !== false };
       const it = items.find((x) => x.id === b.id); if (it) Object.assign(it, row); else items.push(I({ ...row, position: items.length }));
       return { ok: true };
     },

@@ -1,7 +1,7 @@
 // Prestations Upsell vendues au voyageur, affichées sur la mission de l'agent.
 import React from "react";
 import { Icon } from "@laeti/ui";
-import { fshort, type Mission, type UpsellEntry } from "@laeti/core";
+import { euros, fshort, type Mission, type UpsellEntry } from "@laeti/core";
 import { upsellIcon } from "./public/Shop";
 
 const when = (u: UpsellEntry) => {
@@ -20,7 +20,8 @@ export function UpsellTasks({ m }: { m: Mission }) {
         <div key={u.order_id + u.item_id + k} className="up-task">
           <span className="shop-item-ic"><Icon name={upsellIcon(u.icon)} size={22} /></span>
           <div className="grow">
-            <b style={{ fontSize: 17 }}>{u.name}{u.qty > 1 ? ` × ${u.qty}` : ""}</b>
+            <div className="row gap-s"><b className="grow" style={{ fontSize: 17 }}>{u.name}{u.qty > 1 ? ` × ${u.qty}` : ""}</b>{u.total_cents != null && <b className="t-num up-paid">{euros(u.total_cents)}</b>}</div>
+            {u.time && <div className="up-time">{u.timing === "depart" ? "Heure de départ" : u.timing === "arrivee" ? "Heure d'arrivée" : "Heure"} choisie par le voyageur : <b>{u.time.replace(":", " h ")}</b></div>}
             <div className="up-task-when"><Icon name="clock" size={15} />{when(u)}</div>
             {u.instructions && <div className="up-instr pre"><Icon name="note" size={15} />{u.instructions}</div>}
             {u.guest_note && <div className="t-sub" style={{ marginTop: 8 }}>Message du voyageur ({u.guest_name}) : « {u.guest_note} »</div>}
