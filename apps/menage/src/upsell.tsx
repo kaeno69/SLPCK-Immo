@@ -15,7 +15,7 @@ export function UpsellTasks({ m }: { m: Mission }) {
   if (!m.upsells?.length) return null;
   return (
     <section className="card up-tasks" style={{ marginTop: 16 }}>
-      <div className="row gap-s"><span className="up-badge"><Icon name="gift" size={14} />Upsell</span><h3 className="t-h grow">Prestations vendues au voyageur</h3></div>
+      <div className="row gap-s"><span className="up-badge"><Icon name="gift" size={14} />Upsells</span><h3 className="t-h grow">Commandés par le voyageur</h3></div>
       {m.upsells.map((u, k) => (
         <div key={u.order_id + u.item_id + k} className="up-task">
           <span className="shop-item-ic"><Icon name={upsellIcon(u.icon)} size={22} /></span>

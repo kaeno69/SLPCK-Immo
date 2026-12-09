@@ -3,7 +3,7 @@
 // Ouverte avec …/?boutique=<identifiant du logement> (aucun compte requis).
 import React, { useEffect, useMemo, useState } from "react";
 import { Button, Empty, Icon, Loading, useToast, type IconName } from "@laeti/ui";
-import { addDays, euros, fdate, fshort, type Api, type PublicPayment, type PublicShop, type UpsellTiming } from "@laeti/core";
+import { addDays, euros, fdate, fshort, type Api, type PublicItem, type PublicPayment, type PublicShop, type UpsellTiming } from "@laeti/core";
 import { copy } from "../shared";
 
 const TIMING: Record<UpsellTiming, string> = { arrivee: "Prêt à votre arrivée", depart: "Le jour de votre départ", sejour: "Pendant votre séjour" };
@@ -51,6 +51,8 @@ function Order({ shop, api, shopId, onDone }: { shop: PublicShop; api: Api; shop
   const qs = new URLSearchParams(location.search);
   const [arrival, setArrival] = useState(qs.get("arrivee") ?? "");
   const [departure, setDeparture] = useState(qs.get("depart") ?? "");
+  const [items, setItems] = useState<PublicItem[] | null>(null);
+  const [loadErr, setLoadErr] = useState<string | null>(null);
   const [picks, setPicks] = useState<Record<string, Pick>>({});
   const [guest, setGuest] = useState({ name: "", email: "", phone: "", note: "", website: "" });
   const [busy, setBusy] = useState(false);
@@ -60,7 +62,26 @@ function Order({ shop, api, shopId, onDone }: { shop: PublicShop; api: Api; shop
     const out: string[] = []; for (let d = arrival; d <= departure && out.length < 62; d = addDays(d, 1)) out.push(d);
     return out;
   }, [arrival, departure, datesOk]);
-  const total = shop.items.reduce((s, i) => s + (picks[i.id] ? i.price_cents * picks[i.id].qty : 0), 0);
+
+  // Les options proposées dépendent des dates du séjour
+  useEffect(() => {
+    if (!datesOk) { setItems(null); return; }
+    let live = true;
+    setItems(null); setLoadErr(null);
+    const t = setTimeout(() => api.call<{ items: PublicItem[] }>("public_shop_items", { shop: shopId, arrival, departure }).then((r) => {
+      if (!live) return;
+      setItems(r.items);
+      setPicks((p) => Object.fromEntries(Object.entries(p).filter(([id]) => r.items.some((i) => i.id === id))));
+    }, (e) => live && setLoadErr(e.message)), 250);
+    return () => { live = false; clearTimeout(t); };
+  }, [api, shopId, arrival, departure, datesOk]);
+
+  const groups = useMemo(() => {
+    const g = new Map<string, PublicItem[]>();
+    for (const i of items ?? []) g.set(i.category, [...(g.get(i.category) ?? []), i]);
+    return [...g.entries()];
+  }, [items]);
+  const total = (items ?? []).reduce((s, i) => s + (picks[i.id] ? i.price_cents * picks[i.id].qty : 0), 0);
   const n = Object.keys(picks).length;
   const toggle = (id: string) => setPicks((p) => { const c = { ...p }; if (c[id]) delete c[id]; else c[id] = { qty: 1, time: "", date: "" }; return c; });
   const set = (id: string, k: keyof Pick, v: string | number) => setPicks((p) => ({ ...p, [id]: { ...p[id], [k]: v } }));
@@ -77,7 +98,7 @@ function Order({ shop, api, shopId, onDone }: { shop: PublicShop; api: Api; shop
     } catch (e) { toast((e as Error).message, true); } finally { setBusy(false); }
   };
 
-  if (!shop.can_pay || !shop.items.length) {
+  if (!shop.can_pay || !shop.has_items) {
     return <div className="shop"><Hero shop={shop} /><div className="shop-body"><Empty title="Aucune option pour l'instant">Les options de séjour de ce logement ne sont pas encore disponibles.</Empty></div></div>;
   }
 
@@ -88,7 +109,7 @@ function Order({ shop, api, shopId, onDone }: { shop: PublicShop; api: Api; shop
         {shop.intro && <p className="shop-intro pre">{shop.intro}</p>}
 
         <section className="shop-sec">
-          <h2>Votre séjour</h2>
+          <h2><span className="shop-step">1</span>Vos dates de séjour</h2>
           <div className="shop-dates">
             <label className="field"><span>Arrivée</span><input type="date" value={arrival} min={addDays(shop.today, -30)} onChange={(e) => { setArrival(e.target.value); if (departure && e.target.value >= departure) setDeparture(""); }} /></label>
             <label className="field"><span>Départ</span><input type="date" value={departure} min={arrival || shop.today} onChange={(e) => setDeparture(e.target.value)} /></label>
@@ -97,78 +118,87 @@ function Order({ shop, api, shopId, onDone }: { shop: PublicShop; api: Api; shop
         </section>
 
         <section className="shop-sec">
-          <h2>Vos options</h2>
-          <div className="shop-items">
-            {shop.items.map((it) => {
-              const p = picks[it.id];
-              return (
-                <div key={it.id} className={`shop-item${p ? " on" : ""}`}>
-                  <button type="button" className="shop-item-main" aria-pressed={!!p} onClick={() => toggle(it.id)}>
-                    <span className="shop-item-ic"><Icon name={upsellIcon(it.icon)} size={24} /></span>
-                    <span className="grow">
-                      <b>{it.name}</b>
-                      {it.description && <span className="shop-item-desc">{it.description}</span>}
-                      <span className="shop-item-when">{TIMING[it.timing]}</span>
-                    </span>
-                    <span className="shop-item-side">
-                      <b className="t-num">{euros(it.price_cents)}</b>
-                      <span className="shop-check" aria-hidden="true">{p ? <Icon name="check" size={18} /> : <Icon name="plus" size={18} />}</span>
-                    </span>
-                  </button>
-                  {p && (it.max_qty > 1 || it.ask_time || it.timing === "sejour") && (
-                    <div className="shop-item-opts">
-                      {it.max_qty > 1 && (
-                        <label className="field"><span>Quantité</span>
-                          <span className="stepper">
-                            <button type="button" aria-label="Moins" onClick={() => set(it.id, "qty", Math.max(1, p.qty - 1))}>−</button>
-                            <b className="t-num">{p.qty}</b>
-                            <button type="button" aria-label="Plus" onClick={() => set(it.id, "qty", Math.min(it.max_qty, p.qty + 1))}>+</button>
+          <h2><span className="shop-step">2</span>Vos options</h2>
+          {!datesOk ? <div className="shop-wait">Indiquez vos dates d'arrivée et de départ : les options disponibles pour votre séjour s'afficheront ici.</div>
+            : loadErr ? <div className="shop-wait">{loadErr}</div>
+            : !items ? <Loading />
+            : !items.length ? <div className="shop-wait">Aucune option n'est disponible pour ces dates.</div>
+            : groups.map(([cat, list]) => (
+              <div key={cat} className="shop-cat">
+                <h3>{cat}</h3>
+                <div className="shop-items">
+                  {list.map((it) => {
+                    const p = picks[it.id];
+                    return (
+                      <div key={it.id} className={`shop-item${p ? " on" : ""}`}>
+                        <label className="shop-item-main">
+                          <input type="checkbox" className="shop-cb" checked={!!p} onChange={() => toggle(it.id)} />
+                          <span className="shop-item-ic"><Icon name={upsellIcon(it.icon)} size={22} /></span>
+                          <span className="grow">
+                            <b>{it.name}</b>
+                            {it.description && <span className="shop-item-desc">{it.description}</span>}
+                            <span className="shop-item-when">{TIMING[it.timing]}</span>
                           </span>
+                          <b className="t-num shop-price">{euros(it.price_cents)}</b>
                         </label>
-                      )}
-                      {it.timing === "sejour" && (
-                        <label className="field"><span>Jour</span>
-                          <select value={p.date} onChange={(e) => set(it.id, "date", e.target.value)} disabled={!datesOk}>
-                            <option value="">{datesOk ? "Choisir…" : "Indiquez vos dates"}</option>
-                            {stayDays.map((d) => <option key={d} value={d}>{fshort(d)}</option>)}
-                          </select>
-                        </label>
-                      )}
-                      {it.ask_time && (
-                        <label className="field"><span>{it.timing === "arrivee" ? "Heure d'arrivée" : it.timing === "depart" ? "Heure de départ" : "Heure"}</span>
-                          <select value={p.time} onChange={(e) => set(it.id, "time", e.target.value)}>
-                            <option value="">Choisir…</option>
-                            {TIMES.map((t) => <option key={t} value={t}>{t.replace(":", " h ")}</option>)}
-                          </select>
-                        </label>
-                      )}
-                    </div>
-                  )}
+                        {p && (it.max_qty > 1 || it.ask_time || it.timing === "sejour") && (
+                          <div className="shop-item-opts">
+                            {it.max_qty > 1 && (
+                              <div className="field"><span>Quantité</span>
+                                <span className="stepper">
+                                  <button type="button" aria-label="Moins" onClick={() => set(it.id, "qty", Math.max(1, p.qty - 1))}>−</button>
+                                  <b className="t-num">{p.qty}</b>
+                                  <button type="button" aria-label="Plus" onClick={() => set(it.id, "qty", Math.min(it.max_qty, p.qty + 1))}>+</button>
+                                </span>
+                              </div>
+                            )}
+                            {it.timing === "sejour" && (
+                              <label className="field"><span>Jour</span>
+                                <select value={p.date} onChange={(e) => set(it.id, "date", e.target.value)}>
+                                  <option value="">Choisir…</option>
+                                  {stayDays.map((d) => <option key={d} value={d}>{fshort(d)}</option>)}
+                                </select>
+                              </label>
+                            )}
+                            {it.ask_time && (
+                              <label className="field"><span>{it.timing === "arrivee" ? "Heure d'arrivée" : it.timing === "depart" ? "Heure de départ" : "Heure"}</span>
+                                <select value={p.time} onChange={(e) => set(it.id, "time", e.target.value)}>
+                                  <option value="">Choisir…</option>
+                                  {TIMES.map((t) => <option key={t} value={t}>{t.replace(":", " h ")}</option>)}
+                                </select>
+                              </label>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
-              );
-            })}
-          </div>
+              </div>
+            ))}
         </section>
 
-        <section className="shop-sec">
-          <h2>Vos coordonnées</h2>
-          <div className="stack">
-            <label className="field"><span>Nom et prénom</span><input autoComplete="name" value={guest.name} onChange={(e) => setGuest({ ...guest, name: e.target.value })} /></label>
-            <div className="shop-dates">
-              <label className="field"><span>E-mail</span><input type="email" autoComplete="email" value={guest.email} onChange={(e) => setGuest({ ...guest, email: e.target.value })} /></label>
-              <label className="field"><span>Téléphone</span><input type="tel" autoComplete="tel" value={guest.phone} onChange={(e) => setGuest({ ...guest, phone: e.target.value })} /></label>
+        {n > 0 && (
+          <section className="shop-sec">
+            <h2><span className="shop-step">3</span>Vos coordonnées</h2>
+            <div className="stack">
+              <label className="field"><span>Nom et prénom</span><input autoComplete="name" value={guest.name} onChange={(e) => setGuest({ ...guest, name: e.target.value })} /></label>
+              <div className="shop-dates">
+                <label className="field"><span>E-mail</span><input type="email" autoComplete="email" value={guest.email} onChange={(e) => setGuest({ ...guest, email: e.target.value })} /></label>
+                <label className="field"><span>Téléphone</span><input type="tel" autoComplete="tel" value={guest.phone} onChange={(e) => setGuest({ ...guest, phone: e.target.value })} /></label>
+              </div>
+              <label className="field"><span>Un message pour votre hôte (facultatif)</span><textarea value={guest.note} onChange={(e) => setGuest({ ...guest, note: e.target.value })} placeholder="Heure d'arrivée prévue, âge du bébé, allergies…" /></label>
+              <input className="hp" tabIndex={-1} autoComplete="off" aria-hidden="true" value={guest.website} onChange={(e) => setGuest({ ...guest, website: e.target.value })} />
             </div>
-            <label className="field"><span>Un message pour votre hôte (facultatif)</span><textarea value={guest.note} onChange={(e) => setGuest({ ...guest, note: e.target.value })} placeholder="Heure d'arrivée prévue, âge du bébé, allergies…" /></label>
-            <input className="hp" tabIndex={-1} autoComplete="off" aria-hidden="true" value={guest.website} onChange={(e) => setGuest({ ...guest, website: e.target.value })} />
-          </div>
-          <p className="t-small t-muted" style={{ marginTop: 10 }}>Vos coordonnées servent uniquement à préparer votre séjour.</p>
-        </section>
+            <p className="t-small t-muted" style={{ marginTop: 10 }}>Vos coordonnées servent uniquement à préparer votre séjour. Le paiement se fait ensuite par virement bancaire.</p>
+          </section>
+        )}
       </div>
 
       <div className="shop-bar">
         <div className="shop-bar-in">
-          <span className="grow"><b className="t-num">{euros(total)}</b><small>{n ? `${n} option${n > 1 ? "s" : ""} · paiement par virement` : "Choisissez au moins une option"}</small></span>
-          <Button variant="primary" size="lg" disabled={!n || busy} onClick={submit}>{busy ? "Envoi…" : "Commander"}</Button>
+          <span className="grow"><b className="t-num">{euros(total)}</b><small>{n ? `${n} option${n > 1 ? "s" : ""} · paiement par virement` : datesOk ? "Cochez au moins une option" : "Choisissez vos dates"}</small></span>
+          <Button variant="primary" size="lg" disabled={!n || busy} onClick={submit}>{busy ? "Envoi…" : "Payer par virement"}</Button>
         </div>
       </div>
     </div>

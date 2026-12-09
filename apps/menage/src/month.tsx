@@ -115,7 +115,7 @@ export function MonthLabels({ missions, properties, today, onOpen, showAgent, cl
               <button key={m.id} type="button" className={`ml-card ${m.status}`} onClick={() => onOpen(m)} style={{ ["--c" as string]: color[m.property_id] ?? "#8970EC" }}>
                 <span className="ml-stub"><b>{m.start_time ? hm(m.start_time) : "Libre"}</b>{m.end_time && <small>→ {hm(m.end_time)}</small>}</span>
                 <span className="ml-body">
-                  <span className="row gap-s"><b className="grow ellipsis">{missionTitle(m)}</b>{!!m.upsells?.length && <span className="up-badge" title="Upsell"><Icon name="gift" size={13} />Upsell</span>}</span>
+                  <span className="row gap-s"><b className="grow ellipsis">{missionTitle(m)}</b>{!!m.upsells?.length && <span className="up-badge" title="Upsells"><Icon name="gift" size={13} />Upsells</span>}</span>
                   {m.kind === "speciale" && <span className="t-muted">{m.property?.name}</span>}
                   <span className="row gap-s">
                     <span className={`ml-st ${m.status}`}>{st}</span>

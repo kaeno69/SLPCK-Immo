@@ -149,6 +149,7 @@ export type UpsellStatus = "en_attente" | "planifiee" | "annulee";
 export interface UpsellItem {
   id: string; name: string; description: string; agent_instructions: string; price_cents: number; icon: string;
   timing: UpsellTiming; ask_time: boolean; max_qty: number; property_ids: string[]; active: boolean; position: number;
+  category: string; min_nights: number; lead_days: number; date_from: string | null; date_to: string | null; check_turnover: boolean;
 }
 export interface UpsellLine {
   item_id: string; name: string; icon: string; timing: UpsellTiming; qty: number; unit_cents: number; total_cents: number;
@@ -176,9 +177,9 @@ export interface UpsellOverview {
 export interface UpsellPlacement { mission_id: string; date: string; created: boolean; items: string[]; cleaner_id: string | null; moved?: string }
 export interface PublicShop {
   property: { name: string; city: string; photo_url: string | null };
-  brand: string; intro: string; can_pay: boolean; today: string;
-  items: Pick<UpsellItem, "id" | "name" | "description" | "price_cents" | "icon" | "timing" | "ask_time" | "max_qty">[];
+  brand: string; intro: string; can_pay: boolean; today: string; has_items: boolean;
 }
+export type PublicItem = Pick<UpsellItem, "id" | "name" | "description" | "price_cents" | "icon" | "timing" | "ask_time" | "max_qty" | "category">;
 export interface PublicOrder {
   reference: string; status: UpsellStatus; guest_name: string; arrival: string; departure: string; total_cents: number; created_at: string;
   items: { name: string; icon: string; qty: number; total_cents: number; date: string; time: string | null }[];

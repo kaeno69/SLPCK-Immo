@@ -199,14 +199,14 @@ export function demoTransport(role: "admin" | "cleaner"): Transport {
     { id: "r3", property_id: "p1", start: addDays(today, 9), end: addDays(today, 12) }, { id: "r4", property_id: "p2", start: addDays(today, 1), end: addDays(today, 5) },
     { id: "r5", property_id: "p2", start: addDays(today, 6), end: addDays(today, 9) }, { id: "r6", property_id: "p3", start: addDays(today, 4), end: addDays(today, 7) },
   ];
-  const I = (o: any) => ({ id: uid(), description: "", agent_instructions: "", icon: "sparkle", timing: "arrivee", ask_time: false, max_qty: 1, property_ids: [], active: true, position: 0, ...o });
+  const I = (o: any) => ({ id: uid(), description: "", agent_instructions: "", icon: "sparkle", timing: "arrivee", ask_time: false, max_qty: 1, property_ids: [], active: true, position: 0, category: "Services", min_nights: 0, lead_days: 1, date_from: null, date_to: null, check_turnover: false, ...o });
   const items: any[] = [
-    I({ name: "Arrivée anticipée", icon: "clock", price_cents: 2500, ask_time: true, description: "Accédez au logement dès midi au lieu de 15 h.", agent_instructions: "Le ménage doit être entièrement terminé avant l'heure d'arrivée indiquée. En cas de retard, prévenir Matthis immédiatement." }),
-    I({ name: "Départ tardif", icon: "clock", price_cents: 2500, timing: "depart", ask_time: true, description: "Profitez du logement jusqu'à 14 h le jour du départ.", agent_instructions: "Ne pas entrer dans le logement avant l'heure de départ indiquée. Le ménage commence après." }),
-    I({ name: "Pack bienvenue", icon: "gift", price_cents: 1800, description: "Une bouteille de vin de la région, des chocolats et du café pour votre arrivée.", agent_instructions: "Prendre 1 bouteille de Côtes-du-Rhône et 1 boîte de chocolats dans le placard réserve. Disposer sur la table du séjour avec la carte de bienvenue. Photo du pack installé obligatoire." }),
-    I({ name: "Lit bébé", icon: "baby", price_cents: 1500, description: "Lit parapluie installé avec draps, pour les moins de 3 ans.", agent_instructions: "Lit parapluie dans le placard du couloir. Le monter dans la chambre, côté fenêtre. Drap housse bébé dans le sac blanc." }),
-    I({ name: "Ménage en cours de séjour", icon: "sparkle", price_cents: 4500, timing: "sejour", ask_time: true, description: "Un ménage complet pendant votre séjour, avec changement des serviettes.", agent_instructions: "Ménage complet sans toucher aux affaires des voyageurs. Changer les serviettes, vider les poubelles, refaire les lits." }),
-    I({ name: "Place de parking", icon: "car", price_cents: 1000, max_qty: 7, property_ids: ["p1", "p4"], description: "Place en sous-sol à 50 m, par nuit.", agent_instructions: "Laisser le bip du parking sur la table de l'entrée, avec le plan d'accès." }),
+    I({ name: "Arrivée anticipée", category: "Arrivée et départ", check_turnover: true, icon: "clock", price_cents: 2500, ask_time: true, description: "Accédez au logement dès midi au lieu de 15 h.", agent_instructions: "Le ménage doit être entièrement terminé avant l'heure d'arrivée indiquée. En cas de retard, prévenir Matthis immédiatement." }),
+    I({ name: "Départ tardif", category: "Arrivée et départ", check_turnover: true, icon: "clock", price_cents: 2500, timing: "depart", ask_time: true, description: "Profitez du logement jusqu'à 14 h le jour du départ.", agent_instructions: "Ne pas entrer dans le logement avant l'heure de départ indiquée. Le ménage commence après." }),
+    I({ name: "Pack bienvenue", category: "Gourmandises", icon: "gift", price_cents: 1800, description: "Une bouteille de vin de la région, des chocolats et du café pour votre arrivée.", agent_instructions: "Prendre 1 bouteille de Côtes-du-Rhône et 1 boîte de chocolats dans le placard réserve. Disposer sur la table du séjour avec la carte de bienvenue. Photo du pack installé obligatoire." }),
+    I({ name: "Lit bébé", category: "Confort", icon: "baby", price_cents: 1500, description: "Lit parapluie installé avec draps, pour les moins de 3 ans.", agent_instructions: "Lit parapluie dans le placard du couloir. Le monter dans la chambre, côté fenêtre. Drap housse bébé dans le sac blanc." }),
+    I({ name: "Ménage en cours de séjour", category: "Services", min_nights: 4, icon: "sparkle", price_cents: 4500, timing: "sejour", ask_time: true, description: "Un ménage complet pendant votre séjour, avec changement des serviettes.", agent_instructions: "Ménage complet sans toucher aux affaires des voyageurs. Changer les serviettes, vider les poubelles, refaire les lits." }),
+    I({ name: "Place de parking", category: "Services", icon: "car", price_cents: 1000, max_qty: 7, property_ids: ["p1", "p4"], description: "Place en sous-sol à 50 m, par nuit.", agent_instructions: "Laisser le bip du parking sur la table de l'entrée, avec le plan d'accès." }),
   ].map((x, i) => ({ ...x, position: i }));
   const line = (name: string, o: any, qty = 1, time: string | null = null, date?: string) => {
     const it = items.find((x) => x.name === name);
@@ -269,6 +269,18 @@ export function demoTransport(role: "admin" | "cleaner"): Transport {
     }
     o.mission_ids = []; o.created_mission_ids = [];
   };
+  const availableFor = (p: any, arrival: string, departure: string) => {
+    const nights = Math.round((Date.parse(departure) - Date.parse(arrival)) / 86400000);
+    const busyBefore = resv.some((r) => r.property_id === p.id && r.end === arrival), busyAfter = resv.some((r) => r.property_id === p.id && r.start === departure);
+    return items.filter((i) => i.active && (!i.property_ids.length || i.property_ids.includes(p.id))).filter((i) => {
+      const first = i.timing === "depart" ? departure : arrival, last = i.timing === "arrivee" ? arrival : departure;
+      if (nights < i.min_nights || last < addDays(today, i.lead_days)) return false;
+      if ((i.date_from && last < i.date_from) || (i.date_to && first > i.date_to)) return false;
+      if (i.check_turnover && ((i.timing === "arrivee" && busyBefore) || (i.timing === "depart" && busyAfter))) return false;
+      return true;
+    });
+  };
+  const pubItem = ({ agent_instructions, property_ids, active, position, min_nights, lead_days, date_from, date_to, check_turnover, ...i }: any) => i;
   const shop = (s: string) => { const p = properties.find((x) => "demo-" + x.id === s); if (!p) throw new Error("Ce lien n'est pas valable"); return p; };
   const pubOrder = (o: any) => ({ reference: o.reference, status: o.status, guest_name: o.guest_name, arrival: o.arrival, departure: o.departure, total_cents: o.total_cents, created_at: o.created_at, items: o.items.map((i: any) => ({ name: i.name, icon: i.icon, qty: i.qty, total_cents: i.total_cents, date: i.date, time: i.time })) });
   const pubBank = () => ({ holder: bank.holder, iban: bank.iban, bic: bank.bic, note: bank.note });
@@ -282,7 +294,7 @@ export function demoTransport(role: "admin" | "cleaner"): Transport {
     }),
     upsell_item_save: (b: any) => {
       if (!b.name) throw new Error("Donne un nom à la prestation");
-      const row = { name: b.name, price_cents: b.price_cents, description: b.description, agent_instructions: b.agent_instructions, icon: b.icon, timing: b.timing, ask_time: !!b.ask_time, max_qty: b.max_qty, property_ids: b.property_ids ?? [], active: b.active !== false };
+      const row = { category: b.category ?? "", min_nights: b.min_nights ?? 0, lead_days: b.lead_days ?? 0, date_from: b.date_from ?? null, date_to: b.date_to ?? null, check_turnover: !!b.check_turnover, name: b.name, price_cents: b.price_cents, description: b.description, agent_instructions: b.agent_instructions, icon: b.icon, timing: b.timing, ask_time: !!b.ask_time, max_qty: b.max_qty, property_ids: b.property_ids ?? [], active: b.active !== false };
       const it = items.find((x) => x.id === b.id); if (it) Object.assign(it, row); else items.push(I({ ...row, position: items.length }));
       return { ok: true };
     },
@@ -295,7 +307,8 @@ export function demoTransport(role: "admin" | "cleaner"): Transport {
     },
     upsell_order_cancel: (b: any) => { const o = orders.find((x) => x.id === b.id); unplace(o); o.status = "annulee"; return { ok: true }; },
     upsell_order_delete: (b: any) => { orders.splice(orders.findIndex((x) => x.id === b.id), 1); return { ok: true }; },
-    public_shop_get: (b: any) => { const p = shop(b.shop); return { shop: { property: { name: p.name, city: cityOf(p.address), photo_url: p.photo_url }, brand: acc.name, intro: bank.intro, can_pay: true, today, items: items.filter((i) => i.active && (!i.property_ids.length || i.property_ids.includes(p.id))).map(({ agent_instructions, property_ids, active, position, ...i }) => i) } }; },
+    public_shop_get: (b: any) => { const p = shop(b.shop); return { shop: { property: { name: p.name, city: cityOf(p.address), photo_url: p.photo_url }, brand: acc.name, intro: bank.intro, can_pay: true, today, has_items: items.some((i) => i.active) } }; },
+    public_shop_items: (b: any) => { const p = shop(b.shop); if (!b.arrival || !b.departure || b.departure <= b.arrival) throw new Error("Vérifie tes dates de séjour"); return { items: availableFor(p, b.arrival, b.departure).map(pubItem) }; },
     public_order_create: (b: any) => {
       const p = shop(b.shop);
       if (!b.arrival || !b.departure) throw new Error("Indique tes dates d'arrivée et de départ");
@@ -304,7 +317,8 @@ export function demoTransport(role: "admin" | "cleaner"): Transport {
       if (!b.guest_email && !b.guest_phone) throw new Error("Indique un e-mail ou un téléphone pour qu'on puisse te joindre");
       if (!b.items?.length) throw new Error("Choisis au moins une prestation");
       const o = O({ reference: "SLP-" + uid().slice(0, 5).toUpperCase(), property_id: p.id, guest_name: b.guest_name, guest_email: b.guest_email ?? "", guest_phone: b.guest_phone ?? "", arrival: b.arrival, departure: b.departure, guest_note: b.guest_note ?? "", created_at: new Date().toISOString() }, []);
-      o.items = b.items.map((w: any) => { const it = items.find((x) => x.id === w.item_id); if (it.ask_time && !w.time) throw new Error(`Choisis une heure pour « ${it.name} »`); if (it.timing === "sejour" && !w.date) throw new Error(`Choisis un jour pendant ton séjour pour « ${it.name} »`); return line(it.name, o, w.qty ?? 1, w.time ?? null, it.timing === "sejour" ? w.date : undefined); });
+      const avail = availableFor(p, b.arrival, b.departure);
+      o.items = b.items.map((w: any) => { const it = avail.find((x) => x.id === w.item_id); if (!it) throw new Error("Une des options n'est pas disponible pour ces dates, recharge la page"); if (it.ask_time && !w.time) throw new Error(`Choisis une heure pour « ${it.name} »`); if (it.timing === "sejour" && !w.date) throw new Error(`Choisis un jour pendant ton séjour pour « ${it.name} »`); return line(it.name, o, w.qty ?? 1, w.time ?? null, it.timing === "sejour" ? w.date : undefined); });
       o.total_cents = o.items.reduce((s: number, l: any) => s + l.total_cents, 0);
       orders.push(o);
       return { order: pubOrder(o), bank: pubBank() };

@@ -183,7 +183,7 @@ export function KeyTag({ m, onClick, compact, extra, today }: { m: Mission; onCl
             {special && <span className="pill flag" style={{ marginBottom: 4 }}>Mission particulière</span>}
             <span className="keytag-title" style={{ display: "block" }}>{missionTitle(m)}</span>
           </span>
-          {!!m.upsells?.length && <span className="up-badge" title="Prestations Upsell à réaliser"><Icon name="gift" size={14} />Upsell{m.upsells.length > 1 ? ` ×${m.upsells.length}` : ""}</span>}
+          {!!m.upsells?.length && <span className="up-badge" title="Upsells commandés par le voyageur"><Icon name="gift" size={14} />Upsells{m.upsells.length > 1 ? ` · ${m.upsells.length}` : ""}</span>}
           {m.status !== "a_faire" && <StatusPill status={m.status} />}
         </span>
         {special && <span className="meta"><Icon name="home" />{m.property?.name}</span>}

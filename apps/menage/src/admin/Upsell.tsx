@@ -11,6 +11,7 @@ export const useUpsell = () => useData<UpsellOverview>("upsell", (api) => api.ca
 const WHEN: Record<UpsellTiming, string> = { arrivee: "À l'arrivée", depart: "Au départ", sejour: "Pendant le séjour" };
 const STATUS: Record<UpsellOrder["status"], string> = { en_attente: "Virement attendu", planifiee: "Payée · planifiée", annulee: "Annulée" };
 const STATUS_CLS: Record<UpsellOrder["status"], string> = { en_attente: "a_faire", planifiee: "validee", annulee: "annulee" };
+export const CATEGORIES = ["Arrivée et départ", "Confort", "Gourmandises", "Services"];
 const ICON_CHOICES = ["sparkle", "gift", "clock", "bed", "baby", "cup", "wine", "car", "key", "chef", "bag", "flower"];
 export const shopUrl = (publicId: string, arrival?: string, departure?: string) =>
   `${location.origin}${location.pathname}?boutique=${publicId}${arrival ? `&arrivee=${arrival}&depart=${departure}` : ""}`;
@@ -202,19 +203,28 @@ function OrderBody({ o, d }: { o: UpsellOrder; d: UpsellOverview }) {
 function Catalog({ d }: { d: UpsellOverview }) {
   const nav = useNav();
   if (!d.items.length) return <Empty title="Aucune prestation" action={<Button variant="primary" onClick={() => nav.push({ type: "upsellItem" })}>Créer une prestation</Button>}>Crée les options que tes voyageurs pourront commander : arrivée anticipée, pack de bienvenue, lit bébé…</Empty>;
+  const groups = new Map<string, UpsellItem[]>();
+  for (const i of d.items) groups.set(i.category || "Autres options", [...(groups.get(i.category || "Autres options") ?? []), i]);
   return (
+    <div className="stack" style={{ gap: 20 }}>
+    {[...groups.entries()].map(([cat, list]) => (
+    <section key={cat}>
+    <h2 className="recap-h2" style={{ marginBottom: 10 }}>{cat}</h2>
     <div className="list">
-      {d.items.map((i) => (
+      {list.map((i) => (
         <button key={i.id} type="button" className="list-item" style={i.active ? undefined : { opacity: .55 }} onClick={() => nav.push({ type: "upsellItem", id: i.id })}>
           <span className="shop-item-ic"><Icon name={upsellIcon(i.icon)} size={22} /></span>
           <span className="grow">
             <b>{i.name}</b>
-            <span className="t-muted" style={{ display: "block" }}>{WHEN[i.timing]}{i.ask_time ? " · heure au choix" : ""}{i.max_qty > 1 ? ` · jusqu'à ${i.max_qty}` : ""} · {i.property_ids.length ? plural(i.property_ids.length, "logement") : "tous les logements"}{i.active ? "" : " · masquée"}</span>
+            <span className="t-muted" style={{ display: "block" }}>{WHEN[i.timing]}{i.ask_time ? " · heure au choix" : ""}{i.min_nights ? ` · ${i.min_nights} nuits min.` : ""}{i.check_turnover ? " · si le logement est libre" : ""}{i.max_qty > 1 ? ` · jusqu'à ${i.max_qty}` : ""} · {i.property_ids.length ? plural(i.property_ids.length, "logement") : "tous les logements"}{i.active ? "" : " · masquée"}</span>
           </span>
           <b className="t-num">{euros(i.price_cents)}</b>
           <Icon name="chevron" size={18} />
         </button>
       ))}
+    </div>
+    </section>
+    ))}
     </div>
   );
 }
@@ -233,13 +243,23 @@ function ItemFormBody({ d, it }: { d: UpsellOverview; it?: UpsellItem }) {
     name: it?.name ?? "", price: it ? (it.price_cents / 100).toFixed(2).replace(".", ",") : "", icon: it?.icon ?? "gift",
     timing: (it?.timing ?? "arrivee") as UpsellTiming, ask_time: it?.ask_time ?? false, max_qty: String(it?.max_qty ?? 1),
     description: it?.description ?? "", instructions: it?.agent_instructions ?? "", props: it?.property_ids ?? [], active: it?.active ?? true,
+    category: it?.category ?? CATEGORIES[0], min_nights: String(it?.min_nights ?? 0), lead_days: String(it?.lead_days ?? 1),
+    date_from: it?.date_from ?? "", date_to: it?.date_to ?? "", check_turnover: it?.check_turnover ?? false,
   });
+  const cats = [...new Set([...CATEGORIES, ...d.items.map((i) => i.category).filter(Boolean)])];
   const all = !f.props.length;
   return (
     <div className="page">
       <TopBar title={it ? it.name : "Nouvelle prestation"} back />
       <section className="card">
         <Field label="Nom"><input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Ex. : Arrivée anticipée" /></Field>
+        <div className="field"><span>Catégorie</span>
+          <div className="pick-row">
+            {cats.map((c) => <button key={c} type="button" className="pick-opt" aria-pressed={f.category === c} onClick={() => setF({ ...f, category: c })}>{c}</button>)}
+          </div>
+          <input style={{ marginTop: 8 }} value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })} placeholder="Ou écris une autre catégorie" aria-label="Catégorie" />
+          <small>Sur la page du voyageur, les options sont regroupées par catégorie.</small>
+        </div>
         <div className="grid-2">
           <Field label="Prix"><span className="euro-input"><input inputMode="decimal" value={f.price} onChange={(e) => setF({ ...f, price: e.target.value })} placeholder="25" aria-label="Prix en euros" /><span>€</span></span></Field>
           <Field label="Quantité maximum" hint="1 pour une option simple, 7 pour « par nuit »…"><input type="number" min={1} max={20} value={f.max_qty} onChange={(e) => setF({ ...f, max_qty: e.target.value })} /></Field>
@@ -254,6 +274,22 @@ function ItemFormBody({ d, it }: { d: UpsellOverview; it?: UpsellItem }) {
           <small>{f.timing === "arrivee" ? "Ajoutée au ménage qui précède l'arrivée du voyageur." : f.timing === "depart" ? "Ajoutée au ménage du jour du départ (un départ tardif décale son heure de début)." : "Le voyageur choisit le jour : une mission dédiée est créée ce jour-là."}</small>
         </div>
         <label className="check"><input type="checkbox" checked={f.ask_time} onChange={(e) => setF({ ...f, ask_time: e.target.checked })} /><span>Le voyageur choisit une heure</span></label>
+      </section>
+      <section className="card">
+        <h3 className="t-h">Disponibilité selon les dates</h3>
+        <p className="t-muted" style={{ margin: "4px 0 10px" }}>Le voyageur choisit d'abord ses dates : seules les options qui respectent ces règles lui sont proposées.</p>
+        <div className="grid-2">
+          <Field label="Nuits minimum"><input type="number" min={0} max={60} value={f.min_nights} onChange={(e) => setF({ ...f, min_nights: e.target.value })} /></Field>
+          <Field label="À commander au moins" hint="jour(s) avant la prestation"><input type="number" min={0} max={60} value={f.lead_days} onChange={(e) => setF({ ...f, lead_days: e.target.value })} /></Field>
+        </div>
+        <div className="grid-2">
+          <Field label="Disponible du (facultatif)"><input type="date" value={f.date_from} onChange={(e) => setF({ ...f, date_from: e.target.value })} /></Field>
+          <Field label="au"><input type="date" value={f.date_to} onChange={(e) => setF({ ...f, date_to: e.target.value })} /></Field>
+        </div>
+        {f.timing !== "sejour" && (
+          <label className="check"><input type="checkbox" checked={f.check_turnover} onChange={(e) => setF({ ...f, check_turnover: e.target.checked })} />
+            <span>{f.timing === "arrivee" ? "Seulement si aucun voyageur ne part le jour de l'arrivée (selon le calendrier)" : "Seulement si aucun voyageur n'arrive le jour du départ (selon le calendrier)"}</span></label>
+        )}
       </section>
       <section className="card">
         <Field label="Description pour le voyageur" hint="Ce qu'il voit sur la page publique."><textarea value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} placeholder="Accédez au logement dès midi au lieu de 15 h." /></Field>
@@ -275,7 +311,9 @@ function ItemFormBody({ d, it }: { d: UpsellOverview; it?: UpsellItem }) {
         const c = parseEuros(f.price);
         if (c === null || c < 0) throw new Error("Prix invalide : écris par exemple 25 ou 12,50");
         await api.call("upsell_item_save", { id: it?.id, name: f.name.trim(), price_cents: c, icon: f.icon, timing: f.timing, ask_time: f.ask_time,
-          max_qty: Number(f.max_qty) || 1, description: f.description.trim(), agent_instructions: f.instructions.trim(), property_ids: f.props, active: f.active });
+          max_qty: Number(f.max_qty) || 1, description: f.description.trim(), agent_instructions: f.instructions.trim(), property_ids: f.props, active: f.active,
+          category: f.category.trim(), min_nights: Number(f.min_nights) || 0, lead_days: Number(f.lead_days) || 0, date_from: f.date_from || null, date_to: f.date_to || null,
+          check_turnover: f.timing !== "sejour" && f.check_turnover });
         invalidate(); toast("Prestation enregistrée"); nav.back();
       }}>Enregistrer</Button>
       {it && <Button variant="danger" block style={{ marginTop: 8 }} onClick={async () => {
