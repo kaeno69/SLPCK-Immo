@@ -45,6 +45,8 @@ export interface Property extends PropertyInfo {
   default_start: string;
   default_end: string;
   cleaner_id: string | null;
+  /** Identifiant du lien public Upsell (…/?boutique=…) */
+  public_id?: string;
   last_sync_at: string | null;
   last_sync_error: string | null;
 }
@@ -145,7 +147,8 @@ export interface ComptaMonth { month: string; agents: ComptaAgent[]; total_cents
 // ------------------------------------------------------------ upsell
 
 export type UpsellTiming = "arrivee" | "depart" | "sejour";
-export type UpsellStatus = "en_attente" | "planifiee" | "annulee";
+/** en_attente = en attente de paiement · signale = paiement signalé · planifiee = validé · refusee · annulee */
+export type UpsellStatus = "en_attente" | "signale" | "planifiee" | "refusee" | "annulee";
 export interface UpsellItem {
   id: string; name: string; description: string; agent_instructions: string; price_cents: number; icon: string;
   timing: UpsellTiming; ask_time: boolean; max_qty: number; property_ids: string[]; active: boolean; position: number;
@@ -164,6 +167,7 @@ export interface UpsellOrder {
   id: string; property_id: string; reference: string; guest_name: string; guest_email: string; guest_phone: string;
   arrival: string; departure: string; reservation_id: string | null; items: UpsellLine[]; total_cents: number; guest_note: string;
   status: UpsellStatus; paid_at: string | null; paid_by: string | null; mission_ids: string[]; created_at: string;
+  signaled_at: string | null; decided_at: string | null; decided_by: string | null; refuse_reason: string;
   property: { id: string; name: string } | null;
   reservation: { id: string; start: string | null; end: string | null; match: "exacte" | "proche" } | null;
 }
@@ -182,6 +186,8 @@ export interface PublicShop {
 export type PublicItem = Pick<UpsellItem, "id" | "name" | "description" | "price_cents" | "icon" | "timing" | "ask_time" | "max_qty" | "category">;
 export interface PublicOrder {
   reference: string; status: UpsellStatus; guest_name: string; arrival: string; departure: string; total_cents: number; created_at: string;
-  items: { name: string; icon: string; qty: number; total_cents: number; date: string; time: string | null }[];
+  items: { name: string; icon: string; qty: number; unit_cents: number; total_cents: number; date: string; time: string | null }[];
+  signaled_at: string | null; refuse_reason: string; property_name: string; transfer_label: string;
 }
-export interface PublicPayment { order: PublicOrder; bank: { holder: string; iban: string; bic: string; note: string } }
+/** bank est null une fois la commande validée, refusée ou annulée */
+export interface PublicPayment { order: PublicOrder; bank: { holder: string; iban: string; bic: string; note: string } | null }

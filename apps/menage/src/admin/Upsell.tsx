@@ -9,8 +9,9 @@ import { upsellIcon } from "../public/Shop";
 
 export const useUpsell = () => useData<UpsellOverview>("upsell", (api) => api.call("upsell_overview"));
 const WHEN: Record<UpsellTiming, string> = { arrivee: "À l'arrivée", depart: "Au départ", sejour: "Pendant le séjour" };
-const STATUS: Record<UpsellOrder["status"], string> = { en_attente: "Virement attendu", planifiee: "Payée · planifiée", annulee: "Annulée" };
-const STATUS_CLS: Record<UpsellOrder["status"], string> = { en_attente: "a_faire", planifiee: "validee", annulee: "annulee" };
+export const STATUS: Record<UpsellOrder["status"], string> = { en_attente: "En attente de paiement", signale: "Paiement signalé", planifiee: "Validé", refusee: "Refusé", annulee: "Annulé" };
+const STATUS_CLS: Record<UpsellOrder["status"], string> = { en_attente: "neutral", signale: "nouveau", planifiee: "validee", refusee: "annulee", annulee: "annulee" };
+const STEPS: [string, string][] = [["en_attente", "En attente de paiement"], ["signale", "Paiement signalé"], ["planifiee", "Validé"]];
 export const CATEGORIES = ["Arrivée et départ", "Confort", "Gourmandises", "Services"];
 const ICON_CHOICES = ["sparkle", "gift", "clock", "bed", "baby", "cup", "wine", "car", "key", "chef", "bag", "flower"];
 export const shopUrl = (publicId: string, arrival?: string, departure?: string) =>
@@ -24,10 +25,15 @@ function Analysis({ o }: { o: UpsellOrder }) {
   return <span className="up-match near"><Icon name="cal" size={15} />Réservation proche{r.start ? ` : ${fshort(r.start)} → ${fshort(r.end)}` : ""}</span>;
 }
 
+type UpsellTab = "orders" | "catalog" | "links";
+let lastTab: UpsellTab = "orders";
+
 export function Upsell() {
   const nav = useNav();
   const { data, error } = useUpsell();
-  const [tab, setTab] = useState<"orders" | "catalog" | "links">("orders");
+  // La rubrique choisie est gardée quand on revient d'une fiche (ex. après avoir créé une prestation)
+  const [tab, setTabState] = useState<UpsellTab>(lastTab);
+  const setTab = (t: UpsellTab) => { lastTab = t; setTabState(t); };
   return (
     <div className="page wide upsell">
       <TopBar title="Upsell" right={tab === "catalog" ? <Button variant="primary" icon="plus" onClick={() => nav.push({ type: "upsellItem" })}>Prestation</Button> : undefined} />
@@ -44,20 +50,21 @@ export function Upsell() {
 
 function Orders({ d }: { d: UpsellOverview }) {
   const nav = useNav();
-  const [f, setF] = useState<"en_attente" | "planifiee" | "annulee" | "all">("en_attente");
+  const [f, setF] = useState<"signale" | "en_attente" | "planifiee" | "refusee" | "all">("signale");
   const month = d.today.slice(0, 7);
-  const waiting = d.orders.filter((o) => o.status === "en_attente");
+  const waiting = d.orders.filter((o) => o.status === "signale");
+  const unpaid = d.orders.filter((o) => o.status === "en_attente");
   const cashed = d.orders.filter((o) => o.status === "planifiee" && (o.paid_at ?? "").slice(0, 7) === month);
-  const list = f === "all" ? d.orders : d.orders.filter((o) => o.status === f);
+  const list = f === "all" ? d.orders : d.orders.filter((o) => o.status === f || (f === "refusee" && o.status === "annulee"));
   return (
     <>
       <section className="recap-kpis compta-kpis">
-        <div className="recap-kpi hero"><b>{euros(waiting.reduce((s, o) => s + o.total_cents, 0))}</b><span>{plural(waiting.length, "virement")} à vérifier</span></div>
+        <div className="recap-kpi hero"><b>{euros(waiting.reduce((s, o) => s + o.total_cents, 0))}</b><span>{plural(waiting.length, "paiement signalé", "paiements signalés")} à valider</span></div>
         <div className="recap-kpi"><b>{euros(cashed.reduce((s, o) => s + o.total_cents, 0))}</b><span>encaissés ce mois</span></div>
         <div className="recap-kpi"><b>{cashed.reduce((s, o) => s + o.items.reduce((n, i) => n + i.qty, 0), 0)}</b><span>options vendues ce mois</span></div>
       </section>
       <div style={{ margin: "4px 0 14px" }}>
-        <Segmented label="Filtrer" value={f} onChange={setF} options={[["en_attente", `À vérifier${waiting.length ? ` (${waiting.length})` : ""}`], ["planifiee", "Planifiées"], ["annulee", "Annulées"], ["all", "Toutes"]]} />
+        <Segmented label="Filtrer" value={f} onChange={setF} options={[["signale", `À valider${waiting.length ? ` (${waiting.length})` : ""}`], ["en_attente", `Attente paiement${unpaid.length ? ` (${unpaid.length})` : ""}`], ["planifiee", "Validées"], ["refusee", "Refusées"], ["all", "Toutes"]]} />
       </div>
       {list.length ? (
         <div className="up-orders">
@@ -73,14 +80,14 @@ function Orders({ d }: { d: UpsellOverview }) {
               </div>
               <div className="row gap-s wrap" style={{ marginTop: 10 }}>
                 <span className="up-ref">{o.reference}</span>
-                {o.status !== "annulee" && <Analysis o={o} />}
+                {o.status !== "annulee" && o.status !== "refusee" && <Analysis o={o} />}
                 <b className="t-num up-total">{euros(o.total_cents)}</b>
               </div>
             </button>
           ))}
         </div>
       ) : (
-        <div className="card flat"><span className="t-sub">{f === "en_attente" ? "Aucun virement à vérifier. Les nouvelles commandes des voyageurs arrivent ici, avec une notification." : "Aucune commande ici pour l'instant."}</span></div>
+        <div className="card flat"><span className="t-sub">{f === "signale" ? "Aucun paiement à valider. Quand un voyageur clique sur « J'ai effectué mon virement », sa demande arrive ici avec une notification." : f === "en_attente" ? "Aucune commande en attente de paiement." : "Aucune commande ici pour l'instant."}</span></div>
       )}
     </>
   );
@@ -103,11 +110,15 @@ function OrderBody({ o, d }: { o: UpsellOrder; d: UpsellOverview }) {
   const link = prop ? `${shopUrl(prop.public_id)}&ref=${o.reference}` : "";
   const message = `Bonjour ${o.guest_name.split(" ")[0]}, merci pour votre commande ${o.reference} (${o.items.map((i) => i.name + (i.qty > 1 ? ` ×${i.qty}` : "")).join(", ")}). `
     + `Pour la confirmer, merci de faire un virement de ${euros(o.total_cents)} à ${d.bank.holder}, IBAN ${d.bank.iban}${d.bank.bic ? `, BIC ${d.bank.bic}` : ""}, `
-    + `en indiquant la référence ${o.reference}. Suivi de la commande : ${link}`;
+    + `en indiquant le motif ${o.reference}. Une fois le virement fait, cliquez sur « J'ai effectué mon virement » ici : ${link}`;
+  const [refusing, setRefusing] = useState(false);
+  const [reason, setReason] = useState("");
   const confirm_ = async () => {
+    if (o.status !== "planifiee" && !confirm(`As-tu bien reçu le virement de ${euros(o.total_cents)} (motif ${o.reference}) sur ton compte ?\n\nLes Upsells seront ajoutés à la réservation et visibles par l'agent.`)) return;
     const r = await api.call<{ placements: UpsellPlacement[] }>("upsell_order_confirm", { id: o.id });
-    setPlaced(r.placements); invalidate(); toast("Commande placée sur le planning");
+    setPlaced(r.placements); invalidate(); toast(o.status === "planifiee" ? "Commande replacée sur le planning" : "Paiement validé : Upsells ajoutés à la réservation");
   };
+  const step = o.status === "planifiee" ? 2 : o.status === "signale" ? 1 : 0;
   return (
     <div className="page">
       <TopBar title={o.guest_name} back />
@@ -117,8 +128,21 @@ function OrderBody({ o, d }: { o: UpsellOrder; d: UpsellOverview }) {
           <span className={`pill ${STATUS_CLS[o.status]}`}>{STATUS[o.status]}</span>
         </div>
         <div className="up-total-big t-num">{euros(o.total_cents)}</div>
-        <div className="t-muted">Commandée le {fdatetime(o.created_at)}{o.paid_at ? ` · virement reçu le ${fdatetime(o.paid_at)}${o.paid_by ? ` (${o.paid_by})` : ""}` : ""}</div>
+        <div className="t-muted">Commandée le {fdatetime(o.created_at)}{o.signaled_at ? ` · virement signalé le ${fdatetime(o.signaled_at)}` : ""}</div>
+        {o.decided_at && <div className="t-muted">{o.status === "planifiee" ? "Validé" : o.status === "refusee" ? "Refusé" : "Décidé"} le {fdatetime(o.decided_at)}{o.decided_by ? ` par ${o.decided_by}` : ""}</div>}
+        {o.status === "refusee" && o.refuse_reason && <div className="up-note pre" style={{ marginTop: 8 }}>Motif du refus : {o.refuse_reason}</div>}
+        {o.status !== "refusee" && o.status !== "annulee" && (
+          <ol className="pay-steps" aria-label="Étapes" style={{ margin: "16px 0 0" }}>
+            {STEPS.map(([k, label], i) => <li key={k} className={i < step ? "done" : i === step ? "on" : ""}><span>{i < step ? "✓" : i + 1}</span>{label}</li>)}
+          </ol>
+        )}
       </section>
+      {o.status === "signale" && (
+        <div className="notice warn"><Icon name="bank" /><span>Le voyageur indique avoir fait le virement. Vérifie sur ton compte bancaire qu'un virement de <b>{euros(o.total_cents)}</b> avec le motif <b>{o.reference}</b> est bien arrivé, puis valide ou refuse.</span></div>
+      )}
+      {o.status === "en_attente" && (
+        <div className="notice"><Icon name="clock" /><span>Le voyageur n'a pas encore signalé son virement. Tu peux quand même valider si tu as reçu le paiement.</span></div>
+      )}
 
       <section className="card">
         <h3 className="t-h">Analyse de la réservation</h3>
@@ -182,14 +206,32 @@ function OrderBody({ o, d }: { o: UpsellOrder; d: UpsellOverview }) {
       )}
 
       <div className="stack" style={{ marginTop: 14 }}>
-        {o.status === "en_attente" && <Button variant="primary" size="lg" block icon="check" onClick={confirm_}>Virement reçu : placer sur le planning</Button>}
+        {(o.status === "en_attente" || o.status === "signale") && !refusing && (
+          <>
+            <Button variant="primary" size="lg" block icon="check" onClick={confirm_}>Valider le paiement et l'Upsell</Button>
+            <Button variant="danger" block onClick={() => setRefusing(true)}>Refuser</Button>
+          </>
+        )}
+        {refusing && (
+          <section className="card">
+            <h3 className="t-h">Refuser la demande</h3>
+            <p className="t-muted" style={{ margin: "4px 0 10px" }}>L'Upsell ne sera pas activé : rien n'apparaît chez les agents. Le voyageur voit « Paiement non validé » sur sa page.</p>
+            <Field label="Message pour le voyageur (facultatif)"><textarea value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Ex. : virement non reçu, contactez-nous au 06…" /></Field>
+            <div className="row gap-s" style={{ marginTop: 12 }}>
+              <Button variant="danger fill" onClick={async () => {
+                await api.call("upsell_order_refuse", { id: o.id, reason: reason.trim() }); invalidate(); toast("Demande refusée"); setRefusing(false);
+              }}>Confirmer le refus</Button>
+              <Button variant="ghost" onClick={() => setRefusing(false)}>Retour</Button>
+            </div>
+          </section>
+        )}
         {o.status === "planifiee" && <Button block icon="sync" onClick={confirm_}>Replacer sur le planning</Button>}
         {o.status === "en_attente" && <Button block icon="message" onClick={() => copy(message, toast, "Message copié")}>Copier le message de paiement</Button>}
-        {o.status !== "annulee" && <Button variant="danger" block onClick={async () => {
-          if (!confirm(`Annuler la commande ${o.reference} ?${o.status === "planifiee" ? " Les prestations sont retirées du planning et l'agent est prévenu." : ""}`)) return;
-          await api.call("upsell_order_cancel", { id: o.id }); invalidate(); toast("Commande annulée");
-        }}>Annuler la commande</Button>}
-        {o.status === "annulee" && <Button variant="danger" block onClick={async () => {
+        {o.status === "planifiee" && <Button variant="danger" block onClick={async () => {
+          if (!confirm(`Annuler l'Upsell ${o.reference} ? Les prestations sont retirées de la réservation et l'agent est prévenu.`)) return;
+          await api.call("upsell_order_cancel", { id: o.id }); invalidate(); toast("Upsell annulé");
+        }}>Annuler l'Upsell</Button>}
+        {(o.status === "annulee" || o.status === "refusee") && <Button variant="danger" block onClick={async () => {
           if (!confirm("Supprimer définitivement cette commande ?")) return;
           await api.call("upsell_order_delete", { id: o.id }); invalidate(); toast("Commande supprimée"); nav.back();
         }}>Supprimer la commande</Button>}
@@ -333,11 +375,17 @@ function Links({ d }: { d: UpsellOverview }) {
   const dirty = JSON.stringify(b) !== JSON.stringify({ holder: d.bank.holder, iban: d.bank.iban, bic: d.bank.bic, note: d.bank.note, intro: d.bank.intro });
   const byProp = useMemo(() => new Map(d.properties.map((p) => [p.id, d.reservations.filter((r) => r.property_id === p.id).slice(0, 4)])), [d]);
   const ready = !!(d.bank.iban && d.bank.holder);
+  const activeItems = d.items.filter((i) => i.active).length;
   return (
     <div className="compta-cols">
       <section>
         <h2 className="recap-h2">Liens publics</h2>
-        {!ready && <div className="card flat" style={{ marginBottom: 12 }}><span className="t-sub">Renseigne d'abord les coordonnées bancaires : la page publique n'accepte les commandes qu'une fois l'IBAN enregistré.</span></div>}
+        <div className="card flat up-checks" style={{ marginBottom: 12 }}>
+          <b>Pour que les liens acceptent des commandes</b>
+          <span className={ready ? "ok" : "ko"}><Icon name={ready ? "check" : "alert"} size={16} />{ready ? "Coordonnées bancaires enregistrées" : "Enregistre ton IBAN et le titulaire du compte dans « Virement »"}</span>
+          <span className={activeItems ? "ok" : "ko"}><Icon name={activeItems ? "check" : "alert"} size={16} />{activeItems ? `${plural(activeItems, "option visible", "options visibles")} dans le catalogue` : "Crée au moins une option dans le Catalogue"}</span>
+        </div>
+        {!d.properties.length && <div className="card flat"><span className="t-sub">Aucun logement : ajoute-en un dans l'onglet Logements, son lien apparaîtra ici.</span></div>}
         <div className="stack">
           {d.properties.map((p) => (
             <div key={p.id} className="card">
@@ -346,6 +394,10 @@ function Links({ d }: { d: UpsellOverview }) {
               <div className="row gap-s wrap">
                 <Button size="sm" icon="copy" onClick={() => copy(shopUrl(p.public_id), toast)}>Copier le lien</Button>
                 <a className="btn sm" href={shopUrl(p.public_id)} target="_blank" rel="noreferrer"><Icon name="ext" size={16} />Ouvrir</a>
+                <Button size="sm" variant="ghost" icon="sync" onClick={async () => {
+                  if (!confirm(`Créer un nouveau lien pour « ${p.name} » ? L'ancien lien cessera de fonctionner.`)) return;
+                  await api.call("upsell_link_new", { property_id: p.id }); invalidate(); toast("Nouveau lien créé");
+                }}>Nouveau lien</Button>
               </div>
               {(byProp.get(p.id) ?? []).length > 0 && (
                 <div className="up-resv">

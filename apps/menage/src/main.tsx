@@ -84,4 +84,20 @@ function NoLink() {
   );
 }
 
-createRoot(document.getElementById("root")!).render(<ToastProvider>{shopId ? <Shop api={api} shopId={shopId} /> : <Root />}</ToastProvider>);
+/** Évite un écran vide si une erreur inattendue survient : affiche un message et un bouton pour recharger */
+class Guard extends React.Component<{ children: React.ReactNode }, { error: string | null }> {
+  state = { error: null as string | null };
+  static getDerivedStateFromError(e: unknown) { return { error: e instanceof Error ? e.message : String(e) }; }
+  render() {
+    if (!this.state.error) return this.props.children;
+    return (
+      <div className="page">
+        <Empty title="La page n'a pas pu s'afficher" action={<Button variant="primary" onClick={() => location.reload()}>Recharger la page</Button>}>
+          Recharge la page. Si le problème continue, la mise à jour du site n'est peut-être pas terminée. (Détail : {this.state.error})
+        </Empty>
+      </div>
+    );
+  }
+}
+
+createRoot(document.getElementById("root")!).render(<ToastProvider><Guard>{shopId ? <Shop api={api} shopId={shopId} /> : <Root />}</Guard></ToastProvider>);

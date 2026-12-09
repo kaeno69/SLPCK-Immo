@@ -193,6 +193,7 @@ export function demoTransport(role: "admin" | "cleaner"): Transport {
   };
 
   // ------------------------------------------------------------ Upsell
+  for (const p of properties) p.public_id = "demo-" + p.id;
   const bank = { holder: "SLPCK CORP", iban: "FR76 3000 6000 0112 3456 7890 189", bic: "AGRIFRPP", note: "Le virement instantané est le plus rapide.", intro: "Rendez votre séjour encore plus agréable : choisissez vos options, nous préparons tout avant votre arrivée.", account_name: acc.name };
   const resv = [
     { id: "r1", property_id: "p1", start: today, end: addDays(today, 2) }, { id: "r2", property_id: "p1", start: addDays(today, 3), end: addDays(today, 8) },
@@ -213,13 +214,13 @@ export function demoTransport(role: "admin" | "cleaner"): Transport {
     return { item_id: it.id, name: it.name, icon: it.icon, timing: it.timing, qty, unit_cents: it.price_cents, total_cents: it.price_cents * qty, date: date ?? (it.timing === "depart" ? o.departure : o.arrival), time, description: it.description, instructions: it.agent_instructions };
   };
   const O = (o: any, lines: [string, number?, string?, string?][]) => {
-    const order = { id: uid(), guest_email: "", guest_phone: "", guest_note: "", status: "en_attente", paid_at: null, paid_by: null, mission_ids: [] as string[], created_mission_ids: [] as string[], reservation_id: null, ...o };
+    const order = { id: uid(), guest_email: "", guest_phone: "", guest_note: "", status: "en_attente", paid_at: null, paid_by: null, signaled_at: null, decided_at: null, decided_by: null, refuse_reason: "", mission_ids: [] as string[], created_mission_ids: [] as string[], reservation_id: null, ...o };
     order.items = lines.map(([n, q, t, d]) => line(n, order, q ?? 1, t ?? null, d));
     order.total_cents = order.items.reduce((s: number, l: any) => s + l.total_cents, 0);
     return order;
   };
   const orders: any[] = [
-    O({ reference: "SLP-7KQ4M", property_id: "p1", guest_name: "Julie Bernard", guest_email: "julie.bernard@example.fr", guest_phone: "06 45 12 78 90", arrival: addDays(today, 3), departure: addDays(today, 8), guest_note: "Nous arrivons en train, vers 12 h 30.", created_at: new Date(Date.now() - 3 * 3600e3).toISOString() },
+    O({ reference: "SLP-7KQ4M", property_id: "p1", guest_name: "Julie Bernard", guest_email: "julie.bernard@example.fr", guest_phone: "06 45 12 78 90", arrival: addDays(today, 3), departure: addDays(today, 8), guest_note: "Nous arrivons en train, vers 12 h 30.", status: "signale", signaled_at: new Date(Date.now() - 1 * 3600e3).toISOString(), created_at: new Date(Date.now() - 3 * 3600e3).toISOString() },
       [["Pack bienvenue"], ["Arrivée anticipée", 1, "12:30"], ["Place de parking", 2]]),
     O({ reference: "SLP-H2D9R", property_id: "p2", guest_name: "Thomas Leroy", guest_email: "t.leroy@example.com", arrival: addDays(today, 12), departure: addDays(today, 15), created_at: new Date(Date.now() - 26 * 3600e3).toISOString() },
       [["Ménage en cours de séjour", 1, "11:00", addDays(today, 13)]]),
@@ -281,15 +282,22 @@ export function demoTransport(role: "admin" | "cleaner"): Transport {
     });
   };
   const pubItem = ({ agent_instructions, property_ids, active, position, min_nights, lead_days, date_from, date_to, check_turnover, ...i }: any) => i;
-  const shop = (s: string) => { const p = properties.find((x) => "demo-" + x.id === s); if (!p) throw new Error("Ce lien n'est pas valable"); return p; };
-  const pubOrder = (o: any) => ({ reference: o.reference, status: o.status, guest_name: o.guest_name, arrival: o.arrival, departure: o.departure, total_cents: o.total_cents, created_at: o.created_at, items: o.items.map((i: any) => ({ name: i.name, icon: i.icon, qty: i.qty, total_cents: i.total_cents, date: i.date, time: i.time })) });
-  const pubBank = () => ({ holder: bank.holder, iban: bank.iban, bic: bank.bic, note: bank.note });
+  const shop = (s: string) => { const p = properties.find((x) => x.public_id === s); if (!p) throw new Error("Ce lien n'est pas valable"); return p; };
+  const pubOrder = (o: any) => {
+    const pname = properties.find((x) => x.id === o.property_id)?.name ?? "";
+    const plain = pname.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9 /-]/g, " ").replace(/\s+/g, " ").trim();
+    const dd = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+    return { reference: o.reference, status: o.status, guest_name: o.guest_name, arrival: o.arrival, departure: o.departure, total_cents: o.total_cents, created_at: o.created_at,
+      signaled_at: o.signaled_at, refuse_reason: o.status === "refusee" ? o.refuse_reason : "", property_name: pname, transfer_label: `${o.reference} ${plain} ${dd(o.arrival)}-${dd(o.departure)}`,
+      items: o.items.map((i: any) => ({ name: i.name, icon: i.icon, qty: i.qty, unit_cents: i.unit_cents, total_cents: i.total_cents, date: i.date, time: i.time })) };
+  };
+  const pubBank = (o?: any) => (!o || ["en_attente", "signale"].includes(o.status) ? { holder: bank.holder, iban: bank.iban, bic: bank.bic, note: bank.note } : null);
   const cityOf = (a: string) => /\b\d{5}\s+([^,\n]+)/.exec(a)?.[1].trim() ?? "";
   Object.assign(A, {
     upsell_overview: () => ({
       today, items: [...items].sort((a, b) => a.position - b.position),
       orders: [...orders].sort((a, b) => b.created_at.localeCompare(a.created_at)).map((o) => ({ ...o, property: { id: o.property_id, name: properties.find((p) => p.id === o.property_id)?.name }, reservation: matchOf(o) })),
-      properties: properties.map((p) => ({ id: p.id, name: p.name, public_id: "demo-" + p.id, city: cityOf(p.address) })),
+      properties: properties.map((p) => ({ id: p.id, name: p.name, public_id: p.public_id, city: cityOf(p.address) })),
       reservations: resv, bank, can_edit_bank: true,
     }),
     upsell_item_save: (b: any) => {
@@ -298,11 +306,12 @@ export function demoTransport(role: "admin" | "cleaner"): Transport {
       const it = items.find((x) => x.id === b.id); if (it) Object.assign(it, row); else items.push(I({ ...row, position: items.length }));
       return { ok: true };
     },
+    upsell_link_new: (b: any) => { const p = properties.find((x) => x.id === b.property_id); p.public_id = "demo-" + p.id + "-" + uid().slice(0, 4); return { public_id: p.public_id }; },
     upsell_item_delete: (b: any) => { items.splice(items.findIndex((x) => x.id === b.id), 1); return { ok: true }; },
     upsell_settings_save: (b: any) => { Object.assign(bank, { holder: b.holder, iban: String(b.iban).replace(/\s+/g, "").toUpperCase().replace(/(.{4})/g, "$1 ").trim(), bic: b.bic, note: b.note, intro: b.intro }); return { bank }; },
     upsell_order_confirm: (b: any) => {
       const o = orders.find((x) => x.id === b.id); if (o.status === "planifiee") unplace(o);
-      const placements = place(o); o.status = "planifiee"; o.paid_at ??= new Date().toISOString(); o.paid_by ??= "Matthis"; o.reservation_id = matchOf(o)?.id ?? null;
+      const placements = place(o); o.status = "planifiee"; o.paid_at ??= new Date().toISOString(); o.paid_by ??= "Matthis"; o.decided_at = new Date().toISOString(); o.decided_by = "Matthis"; o.reservation_id = matchOf(o)?.id ?? null;
       return { placements };
     },
     upsell_order_cancel: (b: any) => { const o = orders.find((x) => x.id === b.id); unplace(o); o.status = "annulee"; return { ok: true }; },
@@ -321,9 +330,11 @@ export function demoTransport(role: "admin" | "cleaner"): Transport {
       o.items = b.items.map((w: any) => { const it = avail.find((x) => x.id === w.item_id); if (!it) throw new Error("Une des options n'est pas disponible pour ces dates, recharge la page"); if (it.ask_time && !w.time) throw new Error(`Choisis une heure pour « ${it.name} »`); if (it.timing === "sejour" && !w.date) throw new Error(`Choisis un jour pendant ton séjour pour « ${it.name} »`); return line(it.name, o, w.qty ?? 1, w.time ?? null, it.timing === "sejour" ? w.date : undefined); });
       o.total_cents = o.items.reduce((s: number, l: any) => s + l.total_cents, 0);
       orders.push(o);
-      return { order: pubOrder(o), bank: pubBank() };
+      return { order: pubOrder(o), bank: pubBank(o) };
     },
-    public_order_get: (b: any) => { const o = orders.find((x) => x.reference === String(b.reference).toUpperCase()); if (!o) throw new Error("Commande introuvable"); return { order: pubOrder(o), bank: pubBank() }; },
+    public_order_get: (b: any) => { const o = orders.find((x) => x.reference === String(b.reference).toUpperCase()); if (!o) throw new Error("Commande introuvable"); return { order: pubOrder(o), bank: pubBank(o) }; },
+    public_order_signal: (b: any) => { const o = orders.find((x) => x.reference === String(b.reference).toUpperCase()); if (o.status === "en_attente") { o.status = "signale"; o.signaled_at = new Date().toISOString(); } return { order: pubOrder(o), bank: pubBank(o) }; },
+    upsell_order_refuse: (b: any) => { const o = orders.find((x) => x.id === b.id); if (o.status === "planifiee") unplace(o); Object.assign(o, { status: "refusee", refuse_reason: b.reason ?? "", decided_at: new Date().toISOString(), decided_by: "Matthis" }); return { ok: true }; },
   });
   // La commande de Marc Dubois est déjà payée et placée sur le planning
   A.upsell_order_confirm({ id: orders[2].id });

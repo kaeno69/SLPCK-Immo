@@ -2,7 +2,8 @@ import React, { useState } from "react";
 import { Button, Empty, Field, Icon, Loading, Thumb, useToast } from "@laeti/ui";
 import { DEFAULT_CHECKLIST, DEFAULT_CONSUMABLES, compressImage, fdatetime, pickFiles, slot, type Dashboard, type Property } from "@laeti/core";
 import { useApp, useNav } from "../app";
-import { TopBar } from "../shared";
+import { TopBar, copy } from "../shared";
+import { shopUrl } from "./Upsell";
 import { useDash } from "./AdminApp";
 
 export function Properties() {
@@ -92,6 +93,17 @@ function PropertyFormBody({ d, p }: { d: Dashboard; p?: Property }) {
           <textarea style={{ minHeight: 240 }} value={f.checklist} onChange={set("checklist")} /></Field>
         <Field label="Consommables à surveiller (un par ligne)"><textarea style={{ minHeight: 140 }} value={f.consumables} onChange={set("consumables")} /></Field>
       </section>
+      {p?.public_id && (
+        <section className="card">
+          <h3 className="t-h">Lien Upsell du logement</h3>
+          <p className="t-muted" style={{ margin: "4px 0 10px" }}>À envoyer au voyageur : il choisit ses dates, coche ses options et paie par virement. Catalogue et coordonnées bancaires : onglet Upsell.</p>
+          <div className="up-link t-num">{shopUrl(p.public_id).replace(/^https?:\/\//, "")}</div>
+          <div className="row gap-s wrap">
+            <Button size="sm" icon="copy" onClick={() => copy(shopUrl(p.public_id!), toast)}>Copier le lien</Button>
+            <a className="btn sm" href={shopUrl(p.public_id)} target="_blank" rel="noreferrer"><Icon name="ext" size={16} />Ouvrir</a>
+          </div>
+        </section>
+      )}
       <section className="card">
         <h3 className="t-h" style={{ marginBottom: 12 }}>Pour l'agent</h3>
         <Field label="Consignes"><textarea value={f.notes} onChange={set("notes")} placeholder="Local poubelles, où ranger le linge sale, points d'attention…" /></Field>

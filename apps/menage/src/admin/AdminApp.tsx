@@ -42,7 +42,7 @@ export function AdminApp() {
         tabs={[
           { key: "planning", label: "Planning", icon: "cal", badge: toValidate },
           { key: "reports", label: "Signalements", short: "Alertes", icon: "alert", badge: newReports },
-          { key: "upsell", label: "Upsell", icon: "gift", badge: up.data?.orders.filter((o) => o.status === "en_attente").length },
+          { key: "upsell", label: "Upsell", icon: "gift", badge: up.data?.orders.filter((o) => o.status === "signale").length },
           { key: "properties", label: "Logements", short: "Logem.", icon: "home" },
           { key: "agents", label: "Agents", icon: "users" },
           { key: "recap", label: "Récap", icon: "chart" },

@@ -432,3 +432,21 @@
 .shop-body input.shop-cb:checked { background: var(--brand); border-color: var(--brand); }
 .grid-2 .euro-input { display: flex; } .grid-2 .euro-input input { width: 100%; }
 .grid-2 > .field { margin-top: 0; } .grid-2 { margin-top: 14px; } .grid-2:first-child { margin-top: 0; }
+.up-checks { display: grid; gap: 8px; }
+.up-checks span { display: flex; align-items: center; gap: 8px; font-size: 14.5px; }
+.up-checks .ok { color: var(--ok); }
+.up-checks .ko { color: var(--amber); }
+.pay-steps { list-style: none; margin: 0 0 16px; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.pay-steps li { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; color: var(--ink-3); padding-top: 10px; border-top: 3px solid var(--line); }
+.pay-steps li span { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--sunk); color: var(--ink-2); font-size: 12px; }
+.pay-steps li.on { color: var(--ink); border-top-color: var(--brand); }
+.pay-steps li.on span { background: var(--brand); color: #fff; }
+.pay-steps li.done { color: var(--ok); border-top-color: var(--ok); }
+.pay-steps li.done span { background: var(--ok); color: var(--surface); }
+.pay-status.wait { background: var(--amber-soft); }
+.pay-status.wait .pay-status-ic { background: var(--amber); color: var(--surface); }
+.pay-status.ko { background: var(--danger-soft); }
+.pay-status.ko .pay-status-ic { background: var(--danger); color: #fff; }
+.pay-row.big b { word-break: break-word; }
+.shop-recap { padding: 8px 16px; }
+.page > .notice { margin: 12px 0; }

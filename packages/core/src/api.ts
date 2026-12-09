@@ -36,7 +36,12 @@ export function createApi(opts: ApiOptions, token: string, transport?: Transport
       throw new Error("Pas de connexion. Vérifie le réseau et réessaie.");
     }
     const d = await r.json().catch(() => ({ error: "Réponse invalide du serveur" }));
-    if (!r.ok || d.error) throw new Error(d.error || `Erreur ${r.status}`);
+    if (!r.ok || d.error) {
+      const msg = String(d.error || `Erreur ${r.status}`);
+      // Fonction Edge pas redéployée avec la dernière version
+      if (msg.startsWith("Action inconnue")) throw new Error(`Le serveur n'est pas à jour (${action}) : dans Supabase › Edge Functions › api, remplace tout le code par le fichier « 3 - serveur api.ts », puis clique sur Deploy.`);
+      throw new Error(msg);
+    }
     return d;
   };
   const send = transport ?? http;

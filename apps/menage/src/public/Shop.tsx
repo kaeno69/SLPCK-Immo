@@ -30,8 +30,13 @@ export function Shop({ api, shopId }: { api: Api; shopId: string }) {
 
   if (err) return <div className="page"><Empty title="Lien indisponible">{err}. Demande un nouveau lien à ton hôte.</Empty></div>;
   if (!shop) return <div className="page"><Loading /></div>;
-  if (paid) return <Payment shop={shop} pay={paid} onNew={() => { remember(shopId); setPaid(null); }} api={api} shopId={shopId} />;
-  return <Order shop={shop} api={api} shopId={shopId} onDone={(p) => { remember(shopId, p.order.reference); setPaid(p); scrollTo(0, 0); }} />;
+  const setRef = (ref?: string) => {
+    const q = new URLSearchParams(location.search);
+    if (ref) q.set("ref", ref); else q.delete("ref");
+    history.replaceState(null, "", `${location.pathname}?${q}`);
+  };
+  if (paid) return <Payment shop={shop} pay={paid} onNew={() => { remember(shopId); setRef(); setPaid(null); scrollTo(0, 0); }} api={api} shopId={shopId} />;
+  return <Order shop={shop} api={api} shopId={shopId} onDone={(p) => { remember(shopId, p.order.reference); setRef(p.order.reference); setPaid(p); scrollTo(0, 0); }} />;
 }
 
 function Hero({ shop }: { shop: PublicShop }) {
@@ -180,7 +185,27 @@ function Order({ shop, api, shopId, onDone }: { shop: PublicShop; api: Api; shop
 
         {n > 0 && (
           <section className="shop-sec">
-            <h2><span className="shop-step">3</span>Vos coordonnées</h2>
+            <h2><span className="shop-step">3</span>Récapitulatif</h2>
+            <div className="card flat shop-recap">
+              {(items ?? []).filter((i) => picks[i.id]).map((i) => {
+                const p = picks[i.id];
+                return (
+                  <div key={i.id} className="pay-line">
+                    <span className="shop-item-ic sm"><Icon name={upsellIcon(i.icon)} size={18} /></span>
+                    <span className="grow"><b>{i.name}{p.qty > 1 ? ` × ${p.qty}` : ""}</b>
+                      <small>{p.qty > 1 ? `${euros(i.price_cents)} l'unité · ` : ""}{TIMING[i.timing]}{p.date ? ` · ${fshort(p.date)}` : ""}{p.time ? ` à ${p.time.replace(":", " h ")}` : ""}</small></span>
+                    <b className="t-num">{euros(i.price_cents * p.qty)}</b>
+                  </div>
+                );
+              })}
+              <div className="pay-line total"><span className="grow">Total à régler</span><b className="t-num">{euros(total)}</b></div>
+            </div>
+          </section>
+        )}
+
+        {n > 0 && (
+          <section className="shop-sec">
+            <h2><span className="shop-step">4</span>Vos coordonnées</h2>
             <div className="stack">
               <label className="field"><span>Nom et prénom</span><input autoComplete="name" value={guest.name} onChange={(e) => setGuest({ ...guest, name: e.target.value })} /></label>
               <div className="shop-dates">
@@ -205,41 +230,59 @@ function Order({ shop, api, shopId, onDone }: { shop: PublicShop; api: Api; shop
   );
 }
 
+const STEPS: [string, string][] = [["en_attente", "Commande enregistrée"], ["signale", "Virement signalé"], ["planifiee", "Paiement validé"]];
+
 function Payment({ shop, pay, onNew, api, shopId }: { shop: PublicShop; pay: PublicPayment; onNew: () => void; api: Api; shopId: string }) {
   const toast = useToast();
   const [p, setP] = useState(pay);
+  const [busy, setBusy] = useState(false);
   const o = p.order;
-  const done = o.status === "planifiee";
   const refresh = () => api.call<PublicPayment>("public_order_get", { shop: shopId, reference: o.reference }).then(setP, () => {});
+  const signal = async () => {
+    if (!confirm(`Confirmez-vous avoir fait le virement de ${euros(o.total_cents)} avec le motif « ${o.transfer_label} » ?`)) return;
+    setBusy(true);
+    try { setP(await api.call<PublicPayment>("public_order_signal", { shop: shopId, reference: o.reference })); scrollTo(0, 0); }
+    catch (e) { toast((e as Error).message, true); } finally { setBusy(false); }
+  };
+  const step = o.status === "planifiee" ? 2 : o.status === "signale" ? 1 : 0;
   const Row = ({ label, value, big }: { label: string; value: string; big?: boolean }) => (
     <div className={`pay-row${big ? " big" : ""}`}>
       <span className="grow"><small>{label}</small><b className="t-num">{value}</b></span>
       <button type="button" className="btn sm" onClick={() => copy(value.replace(/\s+€$/, ""), toast, `${label} copié`)}><Icon name="copy" size={16} />Copier</button>
     </div>
   );
+  const status = {
+    en_attente: { ic: "bank", cls: "", title: "Paiement par virement", text: "Faites le virement avec les informations ci-dessous, puis cliquez sur « J'ai effectué mon virement »." },
+    signale: { ic: "clock", cls: " wait", title: "Virement signalé, merci !", text: "Votre hôte vérifie la réception du virement sur son compte. Vos options seront confirmées dès cette vérification." },
+    planifiee: { ic: "check", cls: " ok", title: "Paiement validé", text: "Votre hôte a bien reçu votre virement : vos options sont prévues pour votre séjour. À bientôt !" },
+    refusee: { ic: "alert", cls: " ko", title: "Paiement non validé", text: o.refuse_reason || "Votre hôte n'a pas pu confirmer la réception du virement. Contactez-le pour en savoir plus." },
+    annulee: { ic: "alert", cls: " ko", title: "Commande annulée", text: "Contactez votre hôte pour en savoir plus." },
+  }[o.status];
   return (
     <div className="shop">
       <Hero shop={shop} />
       <div className="shop-body">
-        <section className={`pay-status${done ? " ok" : ""}`}>
-          <span className="pay-status-ic"><Icon name={done ? "check" : "bank"} size={26} /></span>
-          <div>
-            <h2>{o.status === "annulee" ? "Commande annulée" : done ? "Virement reçu, tout est prêt" : "Commande enregistrée"}</h2>
-            <p>{o.status === "annulee" ? "Contactez votre hôte si besoin." : done ? "Vos options sont prévues pour votre séjour. À bientôt !" : "Il ne reste plus qu'à faire le virement. Vos options seront préparées dès sa réception."}</p>
-          </div>
+        {o.status !== "refusee" && o.status !== "annulee" && (
+          <ol className="pay-steps" aria-label="Étapes">
+            {STEPS.map(([k, label], i) => <li key={k} className={i < step ? "done" : i === step ? "on" : ""}><span>{i < step ? "✓" : i + 1}</span>{label}</li>)}
+          </ol>
+        )}
+        <section className={`pay-status${status.cls}`}>
+          <span className="pay-status-ic"><Icon name={status.ic as IconName} size={26} /></span>
+          <div><h2>{status.title}</h2><p className="pre">{status.text}</p></div>
         </section>
 
-        {o.status === "en_attente" && (
+        {p.bank && (
           <section className="shop-sec">
-            <h2>Virement à effectuer</h2>
+            <h2>Coordonnées bancaires</h2>
             <div className="pay-card">
-              <Row label="Montant" value={euros(o.total_cents)} big />
-              <Row label="Référence à indiquer" value={o.reference} big />
+              <Row label="Montant à régler" value={euros(o.total_cents)} big />
               <Row label="Bénéficiaire" value={p.bank.holder} />
               <Row label="IBAN" value={p.bank.iban} />
               {p.bank.bic && <Row label="BIC" value={p.bank.bic} />}
+              <Row label="Motif du virement" value={o.transfer_label} big />
             </div>
-            <p className="t-sub" style={{ margin: "10px 2px 0" }}>Indiquez bien la référence <b>{o.reference}</b> dans le libellé du virement : c'est elle qui permet de retrouver votre commande.</p>
+            <p className="t-sub" style={{ margin: "10px 2px 0" }}>Recopiez exactement le <b>motif du virement</b> : il permet à votre hôte de retrouver votre logement et votre réservation.</p>
             {p.bank.note && <p className="t-muted pre" style={{ margin: "8px 2px 0" }}>{p.bank.note}</p>}
           </section>
         )}
@@ -247,7 +290,7 @@ function Payment({ shop, pay, onNew, api, shopId }: { shop: PublicShop; pay: Pub
         <section className="shop-sec">
           <h2>Votre commande</h2>
           <div className="card flat">
-            <div className="t-muted" style={{ marginBottom: 10 }}>{o.guest_name} · séjour du {fshort(o.arrival)} au {fshort(o.departure)}</div>
+            <div className="t-muted" style={{ marginBottom: 10 }}>{o.property_name} · {o.guest_name} · du {fshort(o.arrival)} au {fshort(o.departure)}</div>
             {o.items.map((i, k) => (
               <div key={k} className="pay-line">
                 <span className="shop-item-ic sm"><Icon name={upsellIcon(i.icon)} size={18} /></span>
@@ -258,8 +301,10 @@ function Payment({ shop, pay, onNew, api, shopId }: { shop: PublicShop; pay: Pub
             <div className="pay-line total"><span className="grow">Total</span><b className="t-num">{euros(o.total_cents)}</b></div>
           </div>
         </section>
-        <div className="stack" style={{ marginTop: 8 }}>
-          {o.status === "en_attente" && <Button block icon="sync" onClick={refresh}>J'ai fait le virement, actualiser</Button>}
+
+        <div className="stack" style={{ marginTop: 16 }}>
+          {o.status === "en_attente" && <Button variant="primary" size="lg" block icon="check" disabled={busy} onClick={signal}>J'ai effectué mon virement</Button>}
+          {o.status === "signale" && <Button block icon="sync" onClick={refresh}>Actualiser</Button>}
           <Button block variant="ghost" onClick={onNew}>Passer une autre commande</Button>
         </div>
       </div>
