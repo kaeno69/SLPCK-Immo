@@ -451,3 +451,8 @@
 .shop-recap { padding: 8px 16px; }
 .page > .notice { margin: 12px 0; }
 .pay-track { display: grid; gap: 8px; justify-items: start; }
+.shop-block { display: flex; gap: 12px; align-items: flex-start; padding: 16px 18px; border-radius: 18px; background: var(--danger-soft); color: var(--ink); line-height: 1.45; font-weight: 500; }
+.shop-block svg { flex: none; color: var(--danger); margin-top: 1px; }
+.shop-stay { display: flex; gap: 12px; align-items: center; padding: 14px 16px; border-radius: 18px; background: var(--brand-soft); color: var(--brand-text); }
+.shop-stay b { display: block; color: var(--ink); }
+.shop-stay span span { display: block; color: var(--ink-2); }

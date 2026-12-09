@@ -182,6 +182,8 @@ export interface UpsellPlacement { mission_id: string; date: string; created: bo
 export interface PublicShop {
   property: { name: string; city: string; photo_url: string | null };
   brand: string; intro: string; can_pay: boolean; today: string; has_items: boolean;
+  /** Lien personnel d'une réservation (…&resa=) : dates de la réservation, non modifiables */
+  stay: { arrival: string; departure: string } | null;
 }
 export type PublicItem = Pick<UpsellItem, "id" | "name" | "description" | "price_cents" | "icon" | "timing" | "ask_time" | "max_qty" | "category">;
 export interface PublicOrder {

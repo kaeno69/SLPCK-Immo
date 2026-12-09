@@ -227,10 +227,6 @@ export function demoTransport(role: "admin" | "cleaner"): Transport {
     O({ reference: "SLP-4XN7P", property_id: "p1", guest_name: "Marc Dubois", guest_phone: "07 81 22 45 10", arrival: today, departure: addDays(today, 2), guest_note: "Bébé de 8 mois.", created_at: new Date(Date.now() - 50 * 3600e3).toISOString() },
       [["Lit bébé"], ["Départ tardif", 1, "14:00"]]),
   ];
-  const matchOf = (o: any) => {
-    const r = resv.find((x) => x.property_id === o.property_id && x.start === o.arrival && x.end === o.departure) ?? resv.find((x) => x.property_id === o.property_id && x.start <= o.departure && x.end >= o.arrival);
-    return r ? { id: r.id, start: r.start, end: r.end, match: r.start === o.arrival && r.end === o.departure ? "exacte" : "proche" } : null;
-  };
   const place = (o: any) => {
     const out = new Map<string, any>();
     for (const it of o.items) {
@@ -282,8 +278,11 @@ export function demoTransport(role: "admin" | "cleaner"): Transport {
     });
   };
   const needResv = (p: any, b: any) => {
-    if (!resv.some((r) => r.property_id === p.id && r.start === b.arrival && r.end === b.departure))
-      throw new Error("Aucune réservation ne correspond à ces dates pour ce logement. Indiquez exactement les dates d'arrivée et de départ de votre réservation.");
+    if (b.resa) { const r = resv.find((x) => x.id === b.resa && x.property_id === p.id); if (!r) throw new Error("Cette réservation n'existe plus (modifiée ou annulée). Contactez notre équipe."); return r; }
+    const list = resv.filter((r) => r.property_id === p.id && r.start === b.arrival && r.end === b.departure);
+    if (!list.length) throw new Error("Aucune réservation n'a été trouvée pour les dates sélectionnées sur ce logement. Veuillez vérifier vos dates ou contacter notre équipe.");
+    if (list.length > 1) throw new Error("Plusieurs réservations correspondent à ces dates sur ce logement. Pour éviter toute erreur, contactez notre équipe : elle vous enverra un lien personnel lié à votre réservation.");
+    return list[0];
   };
   const pubItem = ({ agent_instructions, property_ids, active, position, min_nights, lead_days, date_from, date_to, check_turnover, ...i }: any) => i;
   const shop = (s: string) => { const p = properties.find((x) => x.public_id === s); if (!p) throw new Error("Ce lien n'est pas valable"); return p; };
@@ -300,7 +299,7 @@ export function demoTransport(role: "admin" | "cleaner"): Transport {
   Object.assign(A, {
     upsell_overview: () => ({
       today, items: [...items].sort((a, b) => a.position - b.position),
-      orders: [...orders].sort((a, b) => b.created_at.localeCompare(a.created_at)).map((o) => ({ ...o, property: { id: o.property_id, name: properties.find((p) => p.id === o.property_id)?.name }, reservation: matchOf(o) })),
+      orders: [...orders].sort((a, b) => b.created_at.localeCompare(a.created_at)).map((o) => ({ ...o, property: { id: o.property_id, name: properties.find((p) => p.id === o.property_id)?.name }, reservation: (() => { const r = resv.find((x) => x.id === o.reservation_id); return r ? { id: r.id, start: r.start, end: r.end, match: r.start === o.arrival && r.end === o.departure ? "exacte" : "proche" } : null; })() })),
       properties: properties.map((p) => ({ id: p.id, name: p.name, public_id: p.public_id, city: cityOf(p.address) })),
       reservations: resv, bank, can_edit_bank: true,
     }),
@@ -315,12 +314,12 @@ export function demoTransport(role: "admin" | "cleaner"): Transport {
     upsell_settings_save: (b: any) => { Object.assign(bank, { holder: b.holder, iban: String(b.iban).replace(/\s+/g, "").toUpperCase().replace(/(.{4})/g, "$1 ").trim(), bic: b.bic, note: b.note, intro: b.intro }); return { bank }; },
     upsell_order_confirm: (b: any) => {
       const o = orders.find((x) => x.id === b.id); if (o.status === "planifiee") unplace(o);
-      const placements = place(o); o.status = "planifiee"; o.paid_at ??= new Date().toISOString(); o.paid_by ??= "Matthis"; o.decided_at = new Date().toISOString(); o.decided_by = "Matthis"; o.reservation_id = matchOf(o)?.id ?? null;
+      const placements = place(o); o.status = "planifiee"; o.paid_at ??= new Date().toISOString(); o.paid_by ??= "Matthis"; o.decided_at = new Date().toISOString(); o.decided_by = "Matthis";
       return { placements };
     },
     upsell_order_cancel: (b: any) => { const o = orders.find((x) => x.id === b.id); unplace(o); o.status = "annulee"; return { ok: true }; },
     upsell_order_delete: (b: any) => { orders.splice(orders.findIndex((x) => x.id === b.id), 1); return { ok: true }; },
-    public_shop_get: (b: any) => { const p = shop(b.shop); return { shop: { property: { name: p.name, city: cityOf(p.address), photo_url: p.photo_url }, brand: acc.name, intro: bank.intro, can_pay: true, today, has_items: items.some((i) => i.active) } }; },
+    public_shop_get: (b: any) => { const p = shop(b.shop); const st = b.resa ? needResv(p, b) : null; return { shop: { stay: st ? { arrival: st.start, departure: st.end } : null, property: { name: p.name, city: cityOf(p.address), photo_url: p.photo_url }, brand: acc.name, intro: bank.intro, can_pay: true, today, has_items: items.some((i) => i.active) } }; },
     public_shop_items: (b: any) => { const p = shop(b.shop); if (!b.arrival || !b.departure || b.departure <= b.arrival) throw new Error("Vérifiez vos dates de séjour"); needResv(p, b); return { items: availableFor(p, b.arrival, b.departure).map(pubItem) }; },
     public_order_create: (b: any) => {
       const p = shop(b.shop);
@@ -330,10 +329,11 @@ export function demoTransport(role: "admin" | "cleaner"): Transport {
       if (!b.guest_email && !b.guest_phone) throw new Error("Indique un e-mail ou un téléphone pour qu'on puisse te joindre");
       if (!b.items?.length) throw new Error("Choisis au moins une prestation");
       const o = O({ reference: "SLP-" + uid().slice(0, 5).toUpperCase(), property_id: p.id, guest_name: b.guest_name, guest_email: b.guest_email ?? "", guest_phone: b.guest_phone ?? "", arrival: b.arrival, departure: b.departure, guest_note: b.guest_note ?? "", created_at: new Date().toISOString() }, []);
-      needResv(p, b);
+      const rv = needResv(p, b);
       const avail = availableFor(p, b.arrival, b.departure);
       o.items = b.items.map((w: any) => { const it = avail.find((x) => x.id === w.item_id); if (!it) throw new Error("Une des options n'est pas disponible pour ces dates, recharge la page"); if (it.ask_time && !w.time) throw new Error(`Choisis une heure pour « ${it.name} »`); if (it.timing === "sejour" && !w.date) throw new Error(`Choisis un jour pendant ton séjour pour « ${it.name} »`); return line(it.name, o, w.qty ?? 1, w.time ?? null, it.timing === "sejour" ? w.date : undefined); });
       o.total_cents = o.items.reduce((s: number, l: any) => s + l.total_cents, 0);
+      o.reservation_id = rv.id;
       orders.push(o);
       return { order: pubOrder(o), bank: pubBank(o) };
     },
@@ -341,6 +341,7 @@ export function demoTransport(role: "admin" | "cleaner"): Transport {
     public_order_signal: (b: any) => { const o = orders.find((x) => x.reference === String(b.reference).toUpperCase()); if (o.status === "en_attente") { o.status = "signale"; o.signaled_at = new Date().toISOString(); } return { order: pubOrder(o), bank: pubBank(o) }; },
     upsell_order_refuse: (b: any) => { const o = orders.find((x) => x.id === b.id); if (o.status === "planifiee") unplace(o); Object.assign(o, { status: "refusee", refuse_reason: b.reason ?? "", decided_at: new Date().toISOString(), decided_by: "Matthis" }); return { ok: true }; },
   });
+  for (const o of orders) o.reservation_id = resv.find((r) => r.property_id === o.property_id && r.start === o.arrival && r.end === o.departure)?.id ?? null;
   // La commande de Marc Dubois est déjà payée et placée sur le planning
   A.upsell_order_confirm({ id: orders[2].id });
   orders[2].paid_at = new Date(Date.now() - 40 * 3600e3).toISOString();

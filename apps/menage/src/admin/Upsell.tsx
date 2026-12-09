@@ -14,14 +14,15 @@ const STATUS_CLS: Record<UpsellOrder["status"], string> = { en_attente: "neutral
 const STEPS: [string, string][] = [["en_attente", "En attente de paiement"], ["signale", "Paiement signalé"], ["planifiee", "Validé"]];
 export const CATEGORIES = ["Arrivée et départ", "Confort", "Gourmandises", "Services"];
 const ICON_CHOICES = ["sparkle", "gift", "clock", "bed", "baby", "cup", "wine", "car", "key", "chef", "bag", "flower"];
-export const shopUrl = (publicId: string, arrival?: string, departure?: string) =>
-  `${location.origin}${location.pathname}?boutique=${publicId}${arrival ? `&arrivee=${arrival}&depart=${departure}` : ""}`;
+/** Lien permanent du logement, ou lien personnel d'une réservation (dates fixées, rattachement garanti) */
+export const shopUrl = (publicId: string, reservationId?: string) =>
+  `${location.origin}${location.pathname}?boutique=${publicId}${reservationId ? `&resa=${reservationId}` : ""}`;
 const hh = (t: string | null) => (t ? t.replace(":", " h ") : "");
 
 function Analysis({ o }: { o: UpsellOrder }) {
   const r = o.reservation;
-  if (!r) return <span className="up-match none"><Icon name="alert" size={15} />Aucune réservation à ces dates</span>;
-  if (r.match === "exacte") return <span className="up-match ok"><Icon name="check" size={15} />Réservation trouvée</span>;
+  if (!r) return <span className="up-match none"><Icon name="alert" size={15} />Réservation introuvable (annulée ou modifiée)</span>;
+  if (r.match === "exacte") return <span className="up-match ok"><Icon name="check" size={15} />Rattachée à la réservation {fshort(r.start!)} → {fshort(r.end!)}</span>;
   return <span className="up-match near"><Icon name="cal" size={15} />Réservation proche{r.start ? ` : ${fshort(r.start)} → ${fshort(r.end)}` : ""}</span>;
 }
 
@@ -145,14 +146,14 @@ function OrderBody({ o, d }: { o: UpsellOrder; d: UpsellOverview }) {
       )}
 
       <section className="card">
-        <h3 className="t-h">Analyse de la réservation</h3>
+        <h3 className="t-h">Réservation</h3>
         <div className="row gap-s wrap" style={{ margin: "10px 0 6px" }}><b>{o.property?.name}</b></div>
         <div className="t-sub">Séjour indiqué : du {fshort(o.arrival)} au {fshort(o.departure)}</div>
         <div style={{ marginTop: 10 }}><Analysis o={o} /></div>
         <p className="t-muted" style={{ margin: "10px 0 0" }}>
-          {!o.reservation ? "Aucune réservation du calendrier (Airbnb, Booking…) ne correspond à ces dates. Vérifie avec le voyageur avant de valider."
-            : o.reservation.match === "exacte" ? "Les dates correspondent exactement à une réservation synchronisée depuis le calendrier du logement."
-            : "Une réservation chevauche ces dates sans correspondre exactement : vérifie les dates avec le voyageur."}
+          {!o.reservation ? "La réservation à laquelle cette demande était rattachée n'est plus dans le calendrier du logement (séjour annulé ou modifié). La demande ne peut pas être validée : contacte le voyageur, puis refuse-la."
+            : o.reservation.match === "exacte" ? "La demande a été vérifiée et rattachée à cette réservation, synchronisée depuis le calendrier du logement (Airbnb, Booking…)."
+            : "Les dates de la réservation ont changé depuis la demande : vérifie avec le voyageur avant de valider."}
         </p>
       </section>
 
@@ -208,7 +209,7 @@ function OrderBody({ o, d }: { o: UpsellOrder; d: UpsellOverview }) {
       <div className="stack" style={{ marginTop: 14 }}>
         {(o.status === "en_attente" || o.status === "signale") && !refusing && (
           <>
-            <Button variant="primary" size="lg" block icon="check" onClick={confirm_}>Valider le paiement et l'Upsell</Button>
+            <Button variant="primary" size="lg" block icon="check" disabled={!o.reservation} onClick={confirm_}>Valider le paiement et l'Upsell</Button>
             <Button variant="danger" block onClick={() => setRefusing(true)}>Refuser</Button>
           </>
         )}
@@ -398,11 +399,11 @@ function Links({ d }: { d: UpsellOverview }) {
               </div>
               {(byProp.get(p.id) ?? []).length > 0 && (
                 <div className="up-resv">
-                  <div className="t-small t-muted" style={{ marginBottom: 4 }}>Prochaines réservations : le même lien, avec les dates déjà remplies</div>
+                  <div className="t-small t-muted" style={{ marginBottom: 4 }}>Prochaines réservations : lien personnel lié à chaque réservation (dates déjà fixées)</div>
                   {byProp.get(p.id)!.map((r) => (
                     <div key={r.id} className="row gap-s">
                       <span className="grow t-sub">{fshort(r.start)} → {fshort(r.end)}</span>
-                      <button type="button" className="btn sm ghost" onClick={() => copy(shopUrl(p.public_id, r.start, r.end), toast)}><Icon name="copy" size={15} />Copier</button>
+                      <button type="button" className="btn sm ghost" onClick={() => copy(shopUrl(p.public_id, r.id), toast, "Lien de la réservation copié")}><Icon name="copy" size={15} />Copier</button>
                     </div>
                   ))}
                 </div>

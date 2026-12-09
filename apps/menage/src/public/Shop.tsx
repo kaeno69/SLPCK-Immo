@@ -17,11 +17,12 @@ export const upsellIcon = (name: string): IconName => (["sparkle", "gift", "cloc
 type Pick = { qty: number; time: string; date: string };
 
 export function Shop({ api, shopId }: { api: Api; shopId: string }) {
+  const resaId = new URLSearchParams(location.search).get("resa") ?? "";
   const [shop, setShop] = useState<PublicShop | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [paid, setPaid] = useState<PublicPayment | null>(null);
   useEffect(() => {
-    api.call<{ shop: PublicShop }>("public_shop_get", { shop: shopId }).then((r) => {
+    api.call<{ shop: PublicShop }>("public_shop_get", { shop: shopId, resa: resaId || undefined }).then((r) => {
       setShop(r.shop);
       document.title = `${r.shop.property.name} · Options de séjour`;
       forgetOld();
@@ -39,7 +40,7 @@ export function Shop({ api, shopId }: { api: Api; shopId: string }) {
   };
   // Nouvelle demande : formulaire vierge, adresse du lien permanent sans référence
   if (paid) return <Payment key={paid.order.reference} shop={shop} pay={paid} onSent={() => setRef()} onNew={() => { setRef(); setPaid(null); scrollTo(0, 0); }} api={api} shopId={shopId} />;
-  return <Order shop={shop} api={api} shopId={shopId} onDone={(p) => { setRef(p.order.reference); setPaid(p); scrollTo(0, 0); }} />;
+  return <Order shop={shop} api={api} shopId={shopId} resaId={resaId} onDone={(p) => { setRef(p.order.reference); setPaid(p); scrollTo(0, 0); }} />;
 }
 
 function Hero({ shop }: { shop: PublicShop }) {
@@ -54,11 +55,11 @@ function Hero({ shop }: { shop: PublicShop }) {
   );
 }
 
-function Order({ shop, api, shopId, onDone }: { shop: PublicShop; api: Api; shopId: string; onDone: (p: PublicPayment) => void }) {
+function Order({ shop, api, shopId, resaId, onDone }: { shop: PublicShop; api: Api; shopId: string; resaId: string; onDone: (p: PublicPayment) => void }) {
   const toast = useToast();
   const qs = new URLSearchParams(location.search);
-  const [arrival, setArrival] = useState(qs.get("arrivee") ?? "");
-  const [departure, setDeparture] = useState(qs.get("depart") ?? "");
+  const [arrival, setArrival] = useState(shop.stay?.arrival ?? qs.get("arrivee") ?? "");
+  const [departure, setDeparture] = useState(shop.stay?.departure ?? qs.get("depart") ?? "");
   const [items, setItems] = useState<PublicItem[] | null>(null);
   const [loadErr, setLoadErr] = useState<string | null>(null);
   const [picks, setPicks] = useState<Record<string, Pick>>({});
@@ -75,8 +76,9 @@ function Order({ shop, api, shopId, onDone }: { shop: PublicShop; api: Api; shop
   useEffect(() => {
     if (!datesOk) { setItems(null); return; }
     let live = true;
-    setItems(null); setLoadErr(null);
-    const t = setTimeout(() => api.call<{ items: PublicItem[] }>("public_shop_items", { shop: shopId, arrival, departure }).then((r) => {
+    // Nouvelles dates : on repart de zéro, rien n'est sélectionnable tant que la réservation n'est pas vérifiée
+    setItems(null); setLoadErr(null); setPicks({});
+    const t = setTimeout(() => api.call<{ items: PublicItem[] }>("public_shop_items", { shop: shopId, arrival, departure, resa: resaId || undefined }).then((r) => {
       if (!live) return;
       setItems(r.items);
       setPicks((p) => Object.fromEntries(Object.entries(p).filter(([id]) => r.items.some((i) => i.id === id))));
@@ -98,7 +100,7 @@ function Order({ shop, api, shopId, onDone }: { shop: PublicShop; api: Api; shop
     setBusy(true);
     try {
       const r = await api.call<PublicPayment>("public_order_create", {
-        shop: shopId, arrival, departure, guest_name: guest.name, guest_email: guest.email, guest_phone: guest.phone,
+        shop: shopId, resa: resaId || undefined, arrival, departure, guest_name: guest.name, guest_email: guest.email, guest_phone: guest.phone,
         guest_note: guest.note, website: guest.website,
         items: Object.entries(picks).map(([item_id, p]) => ({ item_id, qty: p.qty, time: p.time || undefined, date: p.date || undefined })),
       });
@@ -118,17 +120,21 @@ function Order({ shop, api, shopId, onDone }: { shop: PublicShop; api: Api; shop
 
         <section className="shop-sec">
           <h2><span className="shop-step">1</span>Vos dates de séjour</h2>
-          <div className="shop-dates">
-            <label className="field"><span>Arrivée</span><input type="date" value={arrival} min={addDays(shop.today, -30)} onChange={(e) => { setArrival(e.target.value); if (departure && e.target.value >= departure) setDeparture(""); }} /></label>
-            <label className="field"><span>Départ</span><input type="date" value={departure} min={arrival || shop.today} onChange={(e) => setDeparture(e.target.value)} /></label>
-          </div>
+          {shop.stay ? (
+            <div className="shop-stay"><Icon name="cal" size={20} /><span><b>Votre réservation</b><span>Arrivée le {fdate(shop.stay.arrival)} · départ le {fdate(shop.stay.departure)}</span></span></div>
+          ) : (
+            <div className="shop-dates">
+              <label className="field"><span>Arrivée</span><input type="date" value={arrival} min={addDays(shop.today, -30)} onChange={(e) => { setArrival(e.target.value); if (departure && e.target.value >= departure) setDeparture(""); }} /></label>
+              <label className="field"><span>Départ</span><input type="date" value={departure} min={arrival || shop.today} onChange={(e) => setDeparture(e.target.value)} /></label>
+            </div>
+          )}
           {datesOk && <p className="t-muted" style={{ margin: "8px 2px 0" }}>{stayDays.length - 1} nuit{stayDays.length > 2 ? "s" : ""}, du {fdate(arrival)} au {fdate(departure)}</p>}
         </section>
 
         <section className="shop-sec">
           <h2><span className="shop-step">2</span>Vos options</h2>
           {!datesOk ? <div className="shop-wait">Indiquez vos dates d'arrivée et de départ : les options disponibles pour votre séjour s'afficheront ici.</div>
-            : loadErr ? <div className="shop-wait">{loadErr}</div>
+            : loadErr ? <div className="shop-block" role="alert"><Icon name="alert" size={20} /><span>{loadErr}</span></div>
             : !items ? <Loading />
             : !items.length ? <div className="shop-wait">Aucune option n'est disponible pour ces dates.</div>
             : groups.map(([cat, list]) => (
@@ -225,8 +231,8 @@ function Order({ shop, api, shopId, onDone }: { shop: PublicShop; api: Api; shop
 
       <div className="shop-bar">
         <div className="shop-bar-in">
-          <span className="grow"><b className="t-num">{euros(total)}</b><small>{n ? `${n} option${n > 1 ? "s" : ""} · paiement par virement` : datesOk ? "Cochez au moins une option" : "Choisissez vos dates"}</small></span>
-          <Button variant="primary" size="lg" disabled={!n || busy} onClick={submit}>{busy ? "Envoi…" : "Payer par virement"}</Button>
+          <span className="grow"><b className="t-num">{euros(total)}</b><small>{loadErr ? "Aucune réservation trouvée" : n ? `${n} option${n > 1 ? "s" : ""} · paiement par virement` : datesOk ? "Cochez au moins une option" : "Choisissez vos dates"}</small></span>
+          <Button variant="primary" size="lg" disabled={!n || busy || !items || !!loadErr} onClick={submit}>{busy ? "Envoi…" : "Payer par virement"}</Button>
         </div>
       </div>
     </div>
