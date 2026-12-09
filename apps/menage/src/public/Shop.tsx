@@ -8,9 +8,10 @@ import { copy } from "../shared";
 
 const TIMING: Record<UpsellTiming, string> = { arrivee: "Prêt à votre arrivée", depart: "Le jour de votre départ", sejour: "Pendant votre séjour" };
 const TIMES = Array.from({ length: 27 }, (_, i) => { const m = 7 * 60 + i * 30; return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; });
-const storeKey = (shop: string) => `slpck_order_${shop}`;
-const remember = (shop: string, ref?: string) => { try { ref ? localStorage.setItem(storeKey(shop), ref) : localStorage.removeItem(storeKey(shop)); } catch { /* */ } };
-const remembered = (shop: string) => { try { return localStorage.getItem(storeKey(shop)); } catch { return null; } };
+// Le lien du logement est permanent et partagé par tous les voyageurs : rien n'est gardé
+// dans le navigateur. Chaque demande a sa propre adresse de suivi (…&ref=SLP-XXXXX).
+const forgetOld = () => { try { for (const k of Object.keys(localStorage)) if (k.startsWith("slpck_order_")) localStorage.removeItem(k); } catch { /* */ } };
+const trackUrl = (ref: string) => { const q = new URLSearchParams(location.search); q.set("ref", ref); return `${location.origin}${location.pathname}?${q}`; };
 export const upsellIcon = (name: string): IconName => (["sparkle", "gift", "clock", "bed", "cup", "wine", "car", "key", "chef", "bag", "baby", "flower"].includes(name) ? name as IconName : "sparkle");
 
 type Pick = { qty: number; time: string; date: string };
@@ -23,8 +24,9 @@ export function Shop({ api, shopId }: { api: Api; shopId: string }) {
     api.call<{ shop: PublicShop }>("public_shop_get", { shop: shopId }).then((r) => {
       setShop(r.shop);
       document.title = `${r.shop.property.name} · Options de séjour`;
-      const ref = new URLSearchParams(location.search).get("ref") || remembered(shopId);
-      if (ref) api.call<PublicPayment>("public_order_get", { shop: shopId, reference: ref }).then(setPaid, () => remember(shopId));
+      forgetOld();
+      const ref = new URLSearchParams(location.search).get("ref");
+      if (ref) api.call<PublicPayment>("public_order_get", { shop: shopId, reference: ref }).then(setPaid, () => setRef());
     }, (e) => setErr(e.message));
   }, [api, shopId]);
 
@@ -35,8 +37,9 @@ export function Shop({ api, shopId }: { api: Api; shopId: string }) {
     if (ref) q.set("ref", ref); else q.delete("ref");
     history.replaceState(null, "", `${location.pathname}?${q}`);
   };
-  if (paid) return <Payment shop={shop} pay={paid} onNew={() => { remember(shopId); setRef(); setPaid(null); scrollTo(0, 0); }} api={api} shopId={shopId} />;
-  return <Order shop={shop} api={api} shopId={shopId} onDone={(p) => { remember(shopId, p.order.reference); setRef(p.order.reference); setPaid(p); scrollTo(0, 0); }} />;
+  // Nouvelle demande : formulaire vierge, adresse du lien permanent sans référence
+  if (paid) return <Payment key={paid.order.reference} shop={shop} pay={paid} onSent={() => setRef()} onNew={() => { setRef(); setPaid(null); scrollTo(0, 0); }} api={api} shopId={shopId} />;
+  return <Order shop={shop} api={api} shopId={shopId} onDone={(p) => { setRef(p.order.reference); setPaid(p); scrollTo(0, 0); }} />;
 }
 
 function Hero({ shop }: { shop: PublicShop }) {
@@ -232,7 +235,7 @@ function Order({ shop, api, shopId, onDone }: { shop: PublicShop; api: Api; shop
 
 const STEPS: [string, string][] = [["en_attente", "Commande enregistrée"], ["signale", "Virement signalé"], ["planifiee", "Paiement validé"]];
 
-function Payment({ shop, pay, onNew, api, shopId }: { shop: PublicShop; pay: PublicPayment; onNew: () => void; api: Api; shopId: string }) {
+function Payment({ shop, pay, onNew, onSent, api, shopId }: { shop: PublicShop; pay: PublicPayment; onNew: () => void; onSent: () => void; api: Api; shopId: string }) {
   const toast = useToast();
   const [p, setP] = useState(pay);
   const [busy, setBusy] = useState(false);
@@ -241,7 +244,11 @@ function Payment({ shop, pay, onNew, api, shopId }: { shop: PublicShop; pay: Pub
   const signal = async () => {
     if (!confirm(`Confirmez-vous avoir fait le virement de ${euros(o.total_cents)} avec le motif « ${o.transfer_label} » ?`)) return;
     setBusy(true);
-    try { setP(await api.call<PublicPayment>("public_order_signal", { shop: shopId, reference: o.reference })); scrollTo(0, 0); }
+    try {
+      setP(await api.call<PublicPayment>("public_order_signal", { shop: shopId, reference: o.reference }));
+      onSent();   // la demande est envoyée : le lien redevient vierge pour le prochain voyageur
+      scrollTo(0, 0);
+    }
     catch (e) { toast((e as Error).message, true); } finally { setBusy(false); }
   };
   const step = o.status === "planifiee" ? 2 : o.status === "signale" ? 1 : 0;
@@ -304,8 +311,15 @@ function Payment({ shop, pay, onNew, api, shopId }: { shop: PublicShop; pay: Pub
 
         <div className="stack" style={{ marginTop: 16 }}>
           {o.status === "en_attente" && <Button variant="primary" size="lg" block icon="check" disabled={busy} onClick={signal}>J'ai effectué mon virement</Button>}
+          {o.status !== "en_attente" && (
+            <div className="card flat pay-track">
+              <b>Suivre votre demande</b>
+              <span className="t-sub">Gardez ce lien personnel pour voir quand votre hôte aura validé le paiement.</span>
+              <Button size="sm" icon="copy" onClick={() => copy(trackUrl(o.reference), toast, "Lien de suivi copié")}>Copier mon lien de suivi</Button>
+            </div>
+          )}
           {o.status === "signale" && <Button block icon="sync" onClick={refresh}>Actualiser</Button>}
-          <Button block variant="ghost" onClick={onNew}>Passer une autre commande</Button>
+          <Button block variant={o.status === "en_attente" ? "ghost" : "default"} onClick={onNew}>{o.status === "en_attente" ? "Annuler et revenir au début" : "Terminer"}</Button>
         </div>
       </div>
     </div>

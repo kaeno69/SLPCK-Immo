@@ -450,3 +450,4 @@
 .pay-row.big b { word-break: break-word; }
 .shop-recap { padding: 8px 16px; }
 .page > .notice { margin: 12px 0; }
+.pay-track { display: grid; gap: 8px; justify-items: start; }

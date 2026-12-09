@@ -391,17 +391,14 @@ function Links({ d }: { d: UpsellOverview }) {
             <div key={p.id} className="card">
               <div className="row gap-s wrap"><b className="grow">{p.name}</b></div>
               <div className="up-link t-num">{shopUrl(p.public_id).replace(/^https?:\/\//, "")}</div>
+              <div className="t-small t-muted" style={{ marginBottom: 10 }}>Lien permanent : à envoyer à tous tes voyageurs, autant de fois que tu veux. Chaque demande est enregistrée séparément.</div>
               <div className="row gap-s wrap">
                 <Button size="sm" icon="copy" onClick={() => copy(shopUrl(p.public_id), toast)}>Copier le lien</Button>
                 <a className="btn sm" href={shopUrl(p.public_id)} target="_blank" rel="noreferrer"><Icon name="ext" size={16} />Ouvrir</a>
-                <Button size="sm" variant="ghost" icon="sync" onClick={async () => {
-                  if (!confirm(`Créer un nouveau lien pour « ${p.name} » ? L'ancien lien cessera de fonctionner.`)) return;
-                  await api.call("upsell_link_new", { property_id: p.id }); invalidate(); toast("Nouveau lien créé");
-                }}>Nouveau lien</Button>
               </div>
               {(byProp.get(p.id) ?? []).length > 0 && (
                 <div className="up-resv">
-                  <div className="t-small t-muted" style={{ marginBottom: 4 }}>Prochaines réservations du calendrier : lien avec les dates déjà remplies</div>
+                  <div className="t-small t-muted" style={{ marginBottom: 4 }}>Prochaines réservations : le même lien, avec les dates déjà remplies</div>
                   {byProp.get(p.id)!.map((r) => (
                     <div key={r.id} className="row gap-s">
                       <span className="grow t-sub">{fshort(r.start)} → {fshort(r.end)}</span>
