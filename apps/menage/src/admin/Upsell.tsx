@@ -259,7 +259,7 @@ function Catalog({ d }: { d: UpsellOverview }) {
           <span className="shop-item-ic"><Icon name={upsellIcon(i.icon)} size={22} /></span>
           <span className="grow">
             <b>{i.name}</b>
-            <span className="t-muted" style={{ display: "block" }}>{WHEN[i.timing]}{i.time_slots?.length ? ` · ${i.time_slots.length} créneaux, de ${euros(Math.min(...i.time_slots.map((x) => x.price_cents)))} à ${euros(Math.max(...i.time_slots.map((x) => x.price_cents)))}` : i.ask_time ? " · heure au choix" : ""}{i.min_nights ? ` · ${i.min_nights} nuits min.` : ""}{i.check_turnover ? " · si le logement est libre" : ""}{i.max_qty > 1 ? ` · jusqu'à ${i.max_qty}` : ""} · {i.property_ids.length ? plural(i.property_ids.length, "logement") : "tous les logements"}{i.active ? "" : " · masquée"}</span>
+            <span className="t-muted" style={{ display: "block" }}>{WHEN[i.timing]}{i.time_slots?.length ? ` · ${i.time_slots.length} horaires, de ${euros(Math.min(...i.time_slots.map((x) => x.price_cents)))} à ${euros(Math.max(...i.time_slots.map((x) => x.price_cents)))}` : i.ask_time ? " · heure au choix" : ""}{i.min_nights ? ` · ${i.min_nights} nuits min.` : ""}{i.check_turnover ? " · si le logement est libre" : ""}{i.max_qty > 1 ? ` · jusqu'à ${i.max_qty}` : ""} · {i.property_ids.length ? plural(i.property_ids.length, "logement") : "tous les logements"}{i.active ? "" : " · masquée"}</span>
           </span>
           <b className="t-num">{i.time_slots?.length ? <><small className="t-muted">dès </small>{euros(i.price_cents)}</> : euros(i.price_cents)}</b>
           <Icon name="chevron" size={18} />
@@ -291,10 +291,13 @@ function ItemFormBody({ d, it }: { d: UpsellOverview; it?: UpsellItem }) {
   });
   // Prix selon l'heure choisie (ex. arrivée anticipée : 12 h = 40 €, 13 h = 30 €…)
   const money = (c: number) => (c / 100).toFixed(2).replace(".", ",");
-  const [bySlot, setBySlot] = useState(!!it?.time_slots?.length);
+  // « Le voyageur choisit une heure » : chaque horaire proposé a son prix, et tous apparaissent sur le lien voyageur
+  const [bySlot, setBySlot] = useState(!!it?.time_slots?.length || !!it?.ask_time);
   const [slots, setSlots] = useState<{ time: string; price: string }[]>(
     it?.time_slots?.length ? it.time_slots.map((x) => ({ time: x.time, price: money(x.price_cents) }))
-      : [{ time: "12:00", price: "40,00" }, { time: "13:00", price: "30,00" }, { time: "14:00", price: "20,00" }, { time: "15:00", price: "10,00" }]);
+      : it?.ask_time && it.price_cents
+        ? ["12:00", "13:00", "14:00", "15:00"].map((time) => ({ time, price: money(it.price_cents) }))
+        : [{ time: "12:00", price: "40,00" }, { time: "13:00", price: "30,00" }, { time: "14:00", price: "20,00" }, { time: "15:00", price: "10,00" }]);
   const setSlot = (i: number, k: "time" | "price", v: string) => setSlots(slots.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
   const cats = [...new Set([...CATEGORIES, ...d.items.map((i) => i.category).filter(Boolean)])];
   const all = !f.props.length;
@@ -311,7 +314,7 @@ function ItemFormBody({ d, it }: { d: UpsellOverview; it?: UpsellItem }) {
           <small>Sur la page du voyageur, les options sont regroupées par catégorie.</small>
         </div>
         <div className="grid-2">
-          <Field label="Prix" hint={bySlot ? "Remplacé par les prix des créneaux ci-dessous." : undefined}><span className="euro-input"><input inputMode="decimal" disabled={bySlot} value={bySlot ? "" : f.price} onChange={(e) => setF({ ...f, price: e.target.value })} placeholder={bySlot ? "selon l'heure" : "25"} aria-label="Prix en euros" /><span>€</span></span></Field>
+          <Field label="Prix" hint={bySlot ? "Remplacé par le prix de chaque horaire ci-dessous." : undefined}><span className="euro-input"><input inputMode="decimal" disabled={bySlot} value={bySlot ? "" : f.price} onChange={(e) => setF({ ...f, price: e.target.value })} placeholder={bySlot ? "selon l'heure" : "25"} aria-label="Prix en euros" /><span>€</span></span></Field>
           <Field label="Quantité maximum" hint="1 pour une option simple, 7 pour « par nuit »…"><input type="number" min={1} max={20} value={f.max_qty} onChange={(e) => setF({ ...f, max_qty: e.target.value })} /></Field>
         </div>
         <div className="field"><span>Icône</span>
@@ -323,21 +326,20 @@ function ItemFormBody({ d, it }: { d: UpsellOverview; it?: UpsellItem }) {
           <Segmented label="Quand" value={f.timing} onChange={(v) => setF({ ...f, timing: v })} options={[["arrivee", "À l'arrivée"], ["depart", "Au départ"], ["sejour", "Pendant le séjour"]]} />
           <small>{f.timing === "arrivee" ? "Ajoutée au ménage qui précède l'arrivée du voyageur." : f.timing === "depart" ? "Ajoutée au ménage du jour du départ (un départ tardif décale son heure de début)." : "Le voyageur choisit le jour : une mission dédiée est créée ce jour-là."}</small>
         </div>
-        <label className="check"><input type="checkbox" checked={bySlot} onChange={(e) => setBySlot(e.target.checked)} /><span>Le prix dépend de l'heure choisie (créneaux)</span></label>
-        {bySlot ? (
+        <label className="check"><input type="checkbox" checked={bySlot} onChange={(e) => setBySlot(e.target.checked)} /><span>Le voyageur choisit une heure</span></label>
+        {bySlot && (
           <div className="slot-editor">
-            <small className="t-muted">Le voyageur choisit un créneau et le prix correspondant s'applique automatiquement. Il ne saisit jamais de montant.</small>
+            <b>Horaires proposés et prix</b>
+            <small className="t-muted">Tous ces horaires apparaissent sur le lien voyageur, chacun avec son prix. Le prix de l'horaire choisi s'applique automatiquement : le voyageur ne saisit jamais de montant.</small>
             {slots.map((x, i) => (
               <div key={i} className="slot-row">
-                <input type="time" value={x.time} onChange={(e) => setSlot(i, "time", e.target.value)} aria-label={`Heure du créneau ${i + 1}`} />
-                <span className="euro-input"><input inputMode="decimal" value={x.price} onChange={(e) => setSlot(i, "price", e.target.value)} aria-label={`Prix du créneau ${i + 1} en euros`} /><span>€</span></span>
-                <button type="button" className="icon-btn plain" aria-label={`Retirer le créneau ${i + 1}`} onClick={() => setSlots(slots.filter((_, j) => j !== i))}><Icon name="trash" size={18} /></button>
+                <input type="time" value={x.time} onChange={(e) => setSlot(i, "time", e.target.value)} aria-label={`Heure ${i + 1}`} />
+                <span className="euro-input"><input inputMode="decimal" value={x.price} onChange={(e) => setSlot(i, "price", e.target.value)} aria-label={`Prix de l'horaire ${i + 1} en euros`} /><span>€</span></span>
+                <button type="button" className="icon-btn plain" aria-label={`Retirer l'horaire ${i + 1}`} onClick={() => setSlots(slots.filter((_, j) => j !== i))}><Icon name="trash" size={18} /></button>
               </div>
             ))}
-            <Button size="sm" icon="plus" onClick={() => setSlots([...slots, { time: "", price: "" }])}>Ajouter un créneau</Button>
+            <Button size="sm" icon="plus" onClick={() => setSlots([...slots, { time: "", price: "" }])}>Ajouter un horaire</Button>
           </div>
-        ) : (
-          <label className="check"><input type="checkbox" checked={f.ask_time} onChange={(e) => setF({ ...f, ask_time: e.target.checked })} /><span>Le voyageur choisit une heure (prix unique)</span></label>
         )}
       </section>
       <section className="card">
@@ -377,16 +379,16 @@ function ItemFormBody({ d, it }: { d: UpsellOverview; it?: UpsellItem }) {
         if (bySlot) {
           time_slots = slots.filter((x) => x.time || x.price).map((x) => {
             const pc = parseEuros(x.price);
-            if (!/^\d{2}:\d{2}$/.test(x.time)) throw new Error("Indique l'heure de chaque créneau");
-            if (pc === null || pc < 0) throw new Error(`Prix invalide pour le créneau de ${x.time.replace(":", " h ")}`);
+            if (!/^\d{2}:\d{2}$/.test(x.time)) throw new Error("Indique l'heure de chaque horaire");
+            if (pc === null || pc < 0) throw new Error(`Prix invalide pour l'horaire de ${x.time.replace(":", " h ")}`);
             return { time: x.time, price_cents: pc };
           });
-          if (!time_slots.length) throw new Error("Ajoute au moins un créneau, ou décoche « Le prix dépend de l'heure choisie »");
-          if (new Set(time_slots.map((x) => x.time)).size !== time_slots.length) throw new Error("Deux créneaux ont la même heure");
+          if (!time_slots.length) throw new Error("Ajoute au moins un horaire, ou décoche « Le voyageur choisit une heure »");
+          if (new Set(time_slots.map((x) => x.time)).size !== time_slots.length) throw new Error("Deux horaires sont identiques");
         }
         const c = bySlot ? Math.min(...time_slots.map((x) => x.price_cents)) : parseEuros(f.price);
         if (c === null || c < 0) throw new Error("Prix invalide : écris par exemple 25 ou 12,50");
-        await api.call("upsell_item_save", { id: it?.id, name: f.name.trim(), price_cents: c, icon: f.icon, timing: f.timing, ask_time: f.ask_time,
+        await api.call("upsell_item_save", { id: it?.id, name: f.name.trim(), price_cents: c, icon: f.icon, timing: f.timing, ask_time: bySlot,
           max_qty: Number(f.max_qty) || 1, description: f.description.trim(), agent_instructions: f.instructions.trim(), property_ids: f.props, active: f.active,
           category: f.category.trim(), min_nights: Number(f.min_nights) || 0, lead_days: Number(f.lead_days) || 0, date_from: f.date_from || null, date_to: f.date_to || null,
           check_turnover: f.timing !== "sejour" && f.check_turnover, time_slots });

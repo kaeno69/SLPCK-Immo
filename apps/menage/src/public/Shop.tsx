@@ -178,7 +178,7 @@ function Order({ shop, api, shopId, resaId, onDone }: { shop: PublicShop; api: A
                           <span className="grow">
                             <b>{it.name}</b>
                             {it.description && <span className="shop-item-desc">{it.description}</span>}
-                            <span className="shop-item-when">{TIMING[it.timing]}</span>
+                            <span className="shop-item-when">{TIMING[it.timing]}{it.time_slots?.length ? ` · ${it.time_slots.length} horaires au choix` : ""}</span>
                           </span>
                           <b className="t-num shop-price">{it.time_slots?.length
                             ? (p && unitOf(it, p) !== null ? euros(unitOf(it, p)!) : <><small>dès</small> {euros(Math.min(...it.time_slots.map((x) => x.price_cents)))}</>)

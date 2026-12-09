@@ -478,7 +478,7 @@
 .shop-slot[aria-checked="true"] span { color: #090813; }
 .shop-price small { font-size: 12px; font-weight: 600; color: var(--ink-3); }
 .slot-editor { display: grid; gap: 8px; margin-top: 8px; padding: 12px; border-radius: 14px; background: var(--sunk); justify-items: start; }
-.slot-row { display: grid; grid-template-columns: 120px 140px 44px; gap: 8px; align-items: center; }
+.slot-row { display: grid; grid-template-columns: 140px 140px 44px; gap: 8px; align-items: center; }
 .slot-row input[type="time"] { min-height: 44px; width: 100%; box-sizing: border-box; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--surface); color: var(--ink); font: inherit; color-scheme: dark light; }
 .slot-row .euro-input { display: flex; }
 .slot-row .euro-input input { width: 100%; }
