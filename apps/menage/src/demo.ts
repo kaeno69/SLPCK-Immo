@@ -281,6 +281,10 @@ export function demoTransport(role: "admin" | "cleaner"): Transport {
       return true;
     });
   };
+  const needResv = (p: any, b: any) => {
+    if (!resv.some((r) => r.property_id === p.id && r.start === b.arrival && r.end === b.departure))
+      throw new Error("Aucune réservation ne correspond à ces dates pour ce logement. Indiquez exactement les dates d'arrivée et de départ de votre réservation.");
+  };
   const pubItem = ({ agent_instructions, property_ids, active, position, min_nights, lead_days, date_from, date_to, check_turnover, ...i }: any) => i;
   const shop = (s: string) => { const p = properties.find((x) => x.public_id === s); if (!p) throw new Error("Ce lien n'est pas valable"); return p; };
   const pubOrder = (o: any) => {
@@ -317,7 +321,7 @@ export function demoTransport(role: "admin" | "cleaner"): Transport {
     upsell_order_cancel: (b: any) => { const o = orders.find((x) => x.id === b.id); unplace(o); o.status = "annulee"; return { ok: true }; },
     upsell_order_delete: (b: any) => { orders.splice(orders.findIndex((x) => x.id === b.id), 1); return { ok: true }; },
     public_shop_get: (b: any) => { const p = shop(b.shop); return { shop: { property: { name: p.name, city: cityOf(p.address), photo_url: p.photo_url }, brand: acc.name, intro: bank.intro, can_pay: true, today, has_items: items.some((i) => i.active) } }; },
-    public_shop_items: (b: any) => { const p = shop(b.shop); if (!b.arrival || !b.departure || b.departure <= b.arrival) throw new Error("Vérifie tes dates de séjour"); return { items: availableFor(p, b.arrival, b.departure).map(pubItem) }; },
+    public_shop_items: (b: any) => { const p = shop(b.shop); if (!b.arrival || !b.departure || b.departure <= b.arrival) throw new Error("Vérifiez vos dates de séjour"); needResv(p, b); return { items: availableFor(p, b.arrival, b.departure).map(pubItem) }; },
     public_order_create: (b: any) => {
       const p = shop(b.shop);
       if (!b.arrival || !b.departure) throw new Error("Indique tes dates d'arrivée et de départ");
@@ -326,6 +330,7 @@ export function demoTransport(role: "admin" | "cleaner"): Transport {
       if (!b.guest_email && !b.guest_phone) throw new Error("Indique un e-mail ou un téléphone pour qu'on puisse te joindre");
       if (!b.items?.length) throw new Error("Choisis au moins une prestation");
       const o = O({ reference: "SLP-" + uid().slice(0, 5).toUpperCase(), property_id: p.id, guest_name: b.guest_name, guest_email: b.guest_email ?? "", guest_phone: b.guest_phone ?? "", arrival: b.arrival, departure: b.departure, guest_note: b.guest_note ?? "", created_at: new Date().toISOString() }, []);
+      needResv(p, b);
       const avail = availableFor(p, b.arrival, b.departure);
       o.items = b.items.map((w: any) => { const it = avail.find((x) => x.id === w.item_id); if (!it) throw new Error("Une des options n'est pas disponible pour ces dates, recharge la page"); if (it.ask_time && !w.time) throw new Error(`Choisis une heure pour « ${it.name} »`); if (it.timing === "sejour" && !w.date) throw new Error(`Choisis un jour pendant ton séjour pour « ${it.name} »`); return line(it.name, o, w.qty ?? 1, w.time ?? null, it.timing === "sejour" ? w.date : undefined); });
       o.total_cents = o.items.reduce((s: number, l: any) => s + l.total_cents, 0);

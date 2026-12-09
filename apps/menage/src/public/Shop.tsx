@@ -28,7 +28,7 @@ export function Shop({ api, shopId }: { api: Api; shopId: string }) {
     }, (e) => setErr(e.message));
   }, [api, shopId]);
 
-  if (err) return <div className="page"><Empty title="Lien indisponible">{err}. Demande un nouveau lien à ton hôte.</Empty></div>;
+  if (err) return <div className="page"><Empty title="Lien indisponible">{err}. Demandez un nouveau lien à votre hôte.</Empty></div>;
   if (!shop) return <div className="page"><Loading /></div>;
   const setRef = (ref?: string) => {
     const q = new URLSearchParams(location.search);
