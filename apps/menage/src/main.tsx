@@ -35,9 +35,10 @@ if (token && !demoRole && !shopId && !qs.get("t")) {
 const forgetToken = () => { try { localStorage.removeItem(TOKEN_KEY); } catch { /* */ } };
 
 /** Manifeste propre à l'utilisateur : l'appli installée s'ouvre directement sur SON espace */
-function personalManifest(me: Whoami) {
+function personalManifest(role: string | null) {
   const base = `${location.origin}${location.pathname}`;
-  const admin = me.role === "admin";
+  const admin = role === "admin";
+  try { localStorage.setItem("laeti_role", role ?? ""); } catch { /* */ }
   const icon = (f: string) => new URL(f, base).href;
   const manifest = {
     name: admin ? "SLPCK CORP · Gestion" : "SLPCK CORP", short_name: admin ? "SLPCK Admin" : "SLPCK CORP",
@@ -56,6 +57,14 @@ function personalManifest(me: Whoami) {
   document.querySelector<HTMLMetaElement>("meta[name=apple-mobile-web-app-title]")?.setAttribute("content", manifest.short_name);
 }
 
+// Dès l'ouverture : le manifeste porte déjà le lien personnel (avant même la réponse du serveur),
+// pour qu'« Ajouter à l'écran d'accueil » le garde quel que soit le moment où on l'utilise.
+if (token && !demoRole && !shopId) {
+  let role: string | null = null;
+  try { role = localStorage.getItem("laeti_role"); } catch { /* */ }
+  personalManifest(role);
+}
+
 function Root() {
   const [me, setMe] = useState<Whoami | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -63,15 +72,16 @@ function Root() {
     if (!token) return;
     api.call<Whoami>("whoami").then((w) => {
       setMe(w);
-      if (!demoRole) personalManifest(w);
+      if (!demoRole) personalManifest(w.role);
     }, (e) => {
       // Lien révoqué ou invalide : on l'oublie pour ne pas rester bloqué dessus
-      if (/plus valable|introuvable|invalide/i.test(e.message)) forgetToken();
+      if (/n.est plus valable/i.test(e.message)) forgetToken();
       setErr(e.message);
     });
   }, []);
 
   if (!token) return <NoLink />;
+  if (err && /n.est plus valable/i.test(err)) return <NoLink note="Ce lien n'est plus valable : colle le nouveau lien qu'on t'a envoyé." />;
   if (err) return <div className="page"><Empty title="Accès impossible">{err}. Ouvre à nouveau le lien personnel qu'on t'a envoyé, ou demande-en un nouveau.</Empty></div>;
   if (!me) return <div className="page"><Loading /></div>;
   // Directement l'espace correspondant au lien : gestionnaire ou agent, sans écran intermédiaire
@@ -85,10 +95,28 @@ function Root() {
   );
 }
 
-function NoLink() {
+/** Aucun lien trouvé (ex. appli installée sur iPhone avant la mise à jour) : on colle son lien une fois, il est gardé */
+function NoLink({ note }: { note?: string }) {
+  const [v, setV] = useState("");
+  const [err, setErr] = useState("");
+  const go = () => {
+    const m = /[?&]t=([a-f0-9]{16,})/i.exec(v.trim()) ?? /^([a-f0-9]{16,})$/i.exec(v.trim());
+    if (!m) { setErr("Ce n'est pas un lien d'accès : il doit contenir « ?t= » suivi d'une suite de lettres et de chiffres."); return; }
+    try { localStorage.setItem(TOKEN_KEY, m[1]); } catch { /* */ }
+    location.replace(`${location.pathname}?t=${m[1]}`);
+  };
   return (
     <div className="page">
-      <Empty title="Lien d'accès manquant">Ouvre l'appli avec le lien personnel qu'on t'a envoyé (il ressemble à …/SLPCK-Immo/?t=…). Ensuite, ajoute la page à ton écran d'accueil depuis ce lien : l'appli s'ouvrira toujours directement sur ton espace.</Empty>
+      <section className="card" style={{ marginTop: 24 }}>
+        <h1 className="t-title" style={{ marginTop: 0 }}>Connecte ton appli</h1>
+        {note && <p className="t-small" style={{ color: "var(--amber)" }}>{note}</p>}
+        <p className="t-sub">Colle ici le lien personnel qu'on t'a envoyé. L'appli le garde : elle s'ouvrira ensuite toujours directement sur ton espace.</p>
+        <label className="field"><span>Ton lien personnel</span>
+          <input value={v} onChange={(e) => { setV(e.target.value); setErr(""); }} placeholder="https://…/SLPCK-Immo/?t=…" autoComplete="off" inputMode="url" />
+        </label>
+        {err && <p className="t-small" style={{ color: "var(--danger)" }}>{err}</p>}
+        <Button variant="primary" size="lg" block style={{ marginTop: 12 }} disabled={!v.trim()} onClick={go}>Ouvrir mon espace</Button>
+      </section>
     </div>
   );
 }
