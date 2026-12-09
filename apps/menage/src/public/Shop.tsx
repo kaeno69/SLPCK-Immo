@@ -86,6 +86,23 @@ function Order({ shop, api, shopId, resaId, onDone }: { shop: PublicShop; api: A
     return () => { live = false; clearTimeout(t); };
   }, [api, shopId, arrival, departure, datesOk]);
 
+  // Tarifs et horaires toujours à jour avec le catalogue : relus quand le voyageur revient sur la page
+  const refreshItems = () => {
+    if (!datesOk) return Promise.resolve();
+    return api.call<{ items: PublicItem[] }>("public_shop_items", { shop: shopId, arrival, departure, resa: resaId || undefined }).then((r) => {
+      setItems(r.items);
+      setPicks((p) => Object.fromEntries(Object.entries(p).filter(([id, pk]) => {
+        const it = r.items.find((i) => i.id === id);
+        return it && (!it.time_slots?.length || !pk.time || it.time_slots.some((x) => x.time === pk.time));
+      })));
+    }, (e) => setLoadErr(e.message));
+  };
+  useEffect(() => {
+    const onShow = () => { if (document.visibilityState === "visible") refreshItems(); };
+    document.addEventListener("visibilitychange", onShow);
+    return () => document.removeEventListener("visibilitychange", onShow);
+  });
+
   const groups = useMemo(() => {
     const g = new Map<string, PublicItem[]>();
     for (const i of items ?? []) g.set(i.category, [...(g.get(i.category) ?? []), i]);
@@ -109,9 +126,13 @@ function Order({ shop, api, shopId, resaId, onDone }: { shop: PublicShop; api: A
         shop: shopId, resa: resaId || undefined, arrival, departure, guest_name: guest.name, guest_email: guest.email, guest_phone: guest.phone,
         guest_note: guest.note, website: guest.website,
         items: Object.entries(picks).map(([item_id, p]) => ({ item_id, qty: p.qty, time: p.time || undefined, date: p.date || undefined })),
+        expected_total_cents: total,
       });
       onDone(r);
-    } catch (e) { toast((e as Error).message, true); } finally { setBusy(false); }
+    } catch (e) {
+      toast((e as Error).message, true);
+      if (/mis à jour|plus disponible|n'est pas proposée/i.test((e as Error).message)) await refreshItems();
+    } finally { setBusy(false); }
   };
 
   if (!shop.can_pay || !shop.has_items) {

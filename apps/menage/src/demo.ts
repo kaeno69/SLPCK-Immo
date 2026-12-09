@@ -342,6 +342,7 @@ export function demoTransport(role: "admin" | "cleaner"): Transport {
       const avail = availableFor(p, b.arrival, b.departure);
       o.items = b.items.map((w: any) => { const it = avail.find((x) => x.id === w.item_id); if (!it) throw new Error("Une des options n'est pas disponible pour ces dates, recharge la page"); if (it.ask_time && !w.time) throw new Error(`Choisis une heure pour « ${it.name} »`); if (it.timing === "sejour" && !w.date) throw new Error(`Choisis un jour pendant ton séjour pour « ${it.name} »`); return line(it.name, o, w.qty ?? 1, w.time ?? null, it.timing === "sejour" ? w.date : undefined); });
       o.total_cents = o.items.reduce((s: number, l: any) => s + l.total_cents, 0);
+      if (b.expected_total_cents != null && b.expected_total_cents !== o.total_cents) throw new Error("Les tarifs viennent d'être mis à jour : vérifiez le nouveau total, puis validez à nouveau.");
       o.reservation_id = rv.id;
       orders.push(o);
       return { order: pubOrder(o), bank: pubBank(o) };
