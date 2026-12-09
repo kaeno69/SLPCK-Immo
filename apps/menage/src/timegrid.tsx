@@ -2,6 +2,7 @@
 // agent, chaque mission placée à son horaire. Utilisée par le planning
 // de l'agent (jour, semaine) et du gestionnaire (jour par agent, semaine).
 import { Icon } from "@laeti/ui";
+import { ChannelTag } from "./channel";
 import React, { useEffect, useState } from "react";
 import { hm, missionTitle, toIso, type Mission } from "@laeti/core";
 
@@ -36,7 +37,9 @@ function layout(list: Mission[]) {
   return out;
 }
 
-export function TimeGrid({ columns, onOpen, colorOf, compact, hourHeight = 56, subtitle }: {
+export function TimeGrid({ columns, onOpen, colorOf, compact, hourHeight = 56, subtitle, showChannel }: {
+  /** Gestionnaire : affiche la provenance (Airbnb, Booking) */
+  showChannel?: boolean;
   columns: GridColumn[];
   onOpen: (m: Mission) => void;
   /** Couleur de repère d'une mission (par agent) */
@@ -94,7 +97,7 @@ export function TimeGrid({ columns, onOpen, colorOf, compact, hourHeight = 56, s
                   title={`${missionTitle(m)} · ${hm(m.start_time)} – ${hm(m.end_time)}`}
                   style={{ top: y(a), height: h, left: `calc(${(col * 100) / cols}% + 3px)`, width: `calc(${100 / cols}% - 6px)`, ["--stripe" as string]: colorOf?.(m) }}>
                   {!(compact && cols > 1) && <>
-                    <span className="tg-time">{hm(m.start_time)}{!compact && cols === 1 && m.end_time ? ` – ${hm(m.end_time)}` : ""}</span>
+                    <span className="tg-time"><span>{hm(m.start_time)}{!compact && cols === 1 && m.end_time ? ` – ${hm(m.end_time)}` : ""}</span>{showChannel && cols === 1 && <ChannelTag c={m.channel} small />}</span>
                     <span className="tg-title">{!!m.upsells?.length && <span className="tg-up" title="Upsells"><Icon name="gift" size={12} /></span>}{missionTitle(m)}</span>
                   </>}
                   {!compact && sub && h > 64 && <span className="tg-sub">{sub}</span>}

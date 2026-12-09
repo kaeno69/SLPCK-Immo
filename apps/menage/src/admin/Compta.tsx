@@ -1,10 +1,10 @@
 // Comptabilité (design B « vue d'ensemble du mois ») : ce que l'on doit à
 // chaque agent pour un mois. Total = ménages terminés ou validés × prix au
 // ménage + suppléments. Chaque supplément validé s'ajoute à l'historique.
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { Button, Empty, Icon, Loading, useToast } from "@laeti/ui";
 import { capitalize, euros, fshort, parseEuros, plural, type ComptaAgent, type ComptaEntry, type ComptaMonth } from "@laeti/core";
-import { useApp, useData } from "../app";
+import { useApp, useData, useNav } from "../app";
 import { TopBar } from "../shared";
 import { AGENT_COLORS } from "../timegrid";
 import { useDash } from "./AdminApp";
@@ -33,8 +33,10 @@ export function Compta() {
 
   const csv = () => {
     if (!data) return;
-    const rows = [["Mois", "Agent", "Ménages", "Prix au ménage (€)", "Ménages (€)", "Suppléments (€)", "Total (€)"],
-      ...agents.map((a) => [mo, a.name, a.n_missions, money(a.rate_cents), money(a.missions_cents), money(a.supplements_cents), money(a.total_cents)]),
+    const rows = [["Mois", "Agent", "Ménages", "Ménages (€)", "Suppléments (€)", "Total (€)"],
+      ...agents.map((a) => [mo, a.name, a.n_missions, money(a.missions_cents), money(a.supplements_cents), money(a.total_cents)]),
+      [], ["Détail par logement"], ["Agent", "Logement", "Ménages", "Tarif du logement (€)", "Total (€)"],
+      ...agents.flatMap((a) => a.by_property.map((g) => [a.name, g.name, g.count, money(g.price_cents), money(g.total_cents)])),
       [], ["Suppléments du mois"], ["Agent", "Justification", "Date", "Montant (€)"],
       ...agents.flatMap((a) => a.entries.map((e) => [a.name, e.label, e.created_at.slice(0, 10), money(e.amount_cents)]))];
     const text = "﻿" + rows.map((x) => x.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(";")).join("\n");
@@ -100,10 +102,11 @@ export function Compta() {
                   <span className="cb-who"><span className="cb-ava" style={{ background: color(a.id) }}>{initials(a.name)}</span><b>{a.name}</b></span>
                   <span className="cb-amount t-num">{euros(a.total_cents)}</span>
                   <span className="cb-lines">
-                    <span><span>{plural(a.n_missions, "ménage")} × {euros(a.rate_cents)}</span><b className="t-num">{euros(a.missions_cents)}</b></span>
+                    <span><span>{plural(a.n_missions, "ménage")}{a.by_property.length > 1 ? ` · ${plural(a.by_property.length, "logement")}` : ""}</span><b className="t-num">{euros(a.missions_cents)}</b></span>
                     <span><span>Suppléments</span><b className="t-num cb-plus">{a.supplements_cents ? `${a.supplements_cents > 0 ? "+" : ""}${euros(a.supplements_cents)}` : euros(0)}</b></span>
                   </span>
                   {a.n_to_validate > 0 && <span className="cb-warn">dont {a.n_to_validate} à valider dans le Planning</span>}
+                  {a.missing_price > 0 && <span className="cb-warn">{plural(a.missing_price, "ménage")} sans tarif : à régler dans la fiche du logement</span>}
                 </button>
               ))}
             </div>
@@ -144,36 +147,30 @@ export function Compta() {
 }
 
 function Panel({ a, color, month, onChange }: { a: ComptaAgent; color: string; month: string; onChange: () => void }) {
-  const { api, invalidate } = useApp();
+  const { api } = useApp();
   const toast = useToast();
-  const [editRate, setEditRate] = useState(false);
-  const [rate, setRate] = useState(money(a.rate_cents));
+  const nav = useNav();
   const [amount, setAmount] = useState("");
   const [label, setLabel] = useState("");
-  useEffect(() => setRate(money(a.rate_cents)), [a.rate_cents]);
 
   return (
     <aside className="cb-panel" id="cb-panel">
       <div className="cb-who"><span className="cb-ava" style={{ background: color }}>{initials(a.name)}</span>
         <span className="grow"><b style={{ display: "block", fontSize: 18 }}>{a.name}</b><span className="t-muted">{monthLabel(month)}</span></span></div>
 
-      <div className="cb-rate">
-        <span className="grow">Prix au ménage</span>
-        {editRate ? (
-          <>
-            <span className="euro-input"><input inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} aria-label="Prix au ménage en euros" autoFocus /><span>€</span></span>
-            <Button size="sm" variant="primary" onClick={async () => {
-              const c = parseEuros(rate);
-              if (c === null || c < 0) throw new Error("Prix invalide : écris par exemple 20 ou 22,50");
-              await api.call("compta_rate_set", { cleaner_id: a.id, rate_cents: c }); toast("Prix enregistré"); setEditRate(false); invalidate(); onChange();
-            }}>OK</Button>
-          </>
-        ) : (
-          <>
-            <b className="t-num">{euros(a.rate_cents)}</b>
-            <button type="button" className="btn sm" onClick={() => setEditRate(true)}>Modifier</button>
-          </>
-        )}
+      <div className="cb-props">
+        <b>Ménages du mois par logement</b>
+        {a.by_property.length ? a.by_property.map((g) => (
+          <div key={g.property_id} className="cb-prop">
+            <span className="grow"><span style={{ display: "block", fontWeight: 600 }}>{g.name}</span>
+              {g.price_cents
+                ? <small className="t-muted">{plural(g.count, "ménage")} × {euros(g.price_cents)}</small>
+                : <button type="button" className="cb-missing" onClick={() => nav.push({ type: "property", id: g.property_id })}>{plural(g.count, "ménage")} · tarif à définir</button>}</span>
+            <b className="t-num">{euros(g.total_cents)}</b>
+          </div>
+        )) : <span className="t-sub">Aucun ménage terminé ce mois-ci.</span>}
+        {a.n_specials > 0 && <small className="t-muted">{plural(a.n_specials, "mission spéciale faite", "missions spéciales faites")} : non comptée{a.n_specials > 1 ? "s" : ""} comme ménage, ajoute un supplément si besoin.</small>}
+        <small className="t-muted">Chaque ménage terminé compte une fois, au tarif du logement au moment où il a été fait. Le tarif se règle dans la fiche du logement.</small>
       </div>
 
       <div className="cb-form">

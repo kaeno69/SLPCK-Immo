@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import "@laeti/ui/styles.css";
 import "./app.css";
 import { Button, Empty, Loading, ToastProvider } from "@laeti/ui";
-import { applyTheme, createApi, firstName, readToken, type Api, type Whoami } from "@laeti/core";
+import { applyTheme, createApi, readToken, type Api, type Whoami } from "@laeti/core";
 import { API_URL } from "./config";
 import { AppProvider, NavProvider } from "./app";
 import { demoTransport } from "./demo";
@@ -24,27 +24,57 @@ const api: Api = shopId
   ? createApi({ url: API_URL, app: "menage" }, "", shopId.startsWith("demo-") ? demoTransport("admin") : undefined)
   : createApi({ url: API_URL, app: "menage" }, token, demoRole ? demoTransport(demoRole) : undefined);
 
+// ------------------------------------------------------------ accès personnel et écran d'accueil
+// Le lien personnel (…?t=…) est l'accès : il est gardé sur l'appareil et toujours
+// présent dans l'adresse, pour que « Ajouter à l'écran d'accueil » le conserve.
+const TOKEN_KEY = "laeti_token";
+if (token && !demoRole && !shopId && !qs.get("t")) {
+  const q = new URLSearchParams(location.search); q.set("t", token);
+  history.replaceState(null, "", `${location.pathname}?${q}`);
+}
+const forgetToken = () => { try { localStorage.removeItem(TOKEN_KEY); } catch { /* */ } };
+
+/** Manifeste propre à l'utilisateur : l'appli installée s'ouvre directement sur SON espace */
+function personalManifest(me: Whoami) {
+  const base = `${location.origin}${location.pathname}`;
+  const admin = me.role === "admin";
+  const icon = (f: string) => new URL(f, base).href;
+  const manifest = {
+    name: admin ? "SLPCK CORP · Gestion" : "SLPCK CORP", short_name: admin ? "SLPCK Admin" : "SLPCK CORP",
+    id: `${location.pathname}?t=${token}`, start_url: `${base}?t=${token}`, scope: base,
+    display: "standalone", background_color: "#090813", theme_color: "#090813", lang: "fr",
+    icons: admin
+      ? [{ src: icon("admin-192.png"), sizes: "192x192", type: "image/png" }, { src: icon("admin-512.png"), sizes: "512x512", type: "image/png", purpose: "any maskable" }]
+      : [{ src: icon("icon-192.png"), sizes: "192x192", type: "image/png" }, { src: icon("icon-512.png"), sizes: "512x512", type: "image/png", purpose: "any" }],
+  };
+  const url = URL.createObjectURL(new Blob([JSON.stringify(manifest)], { type: "application/manifest+json" }));
+  document.querySelector<HTMLLinkElement>("link[rel=manifest]")?.setAttribute("href", url);
+  if (admin) {
+    document.querySelector<HTMLLinkElement>("link[rel=icon]")?.setAttribute("href", "admin-192.png?v=3");
+    document.querySelector<HTMLLinkElement>("link[rel=apple-touch-icon]")?.setAttribute("href", "admin-180.png?v=3");
+  }
+  document.querySelector<HTMLMetaElement>("meta[name=apple-mobile-web-app-title]")?.setAttribute("content", manifest.short_name);
+}
+
 function Root() {
   const [me, setMe] = useState<Whoami | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [welcome, setWelcome] = useState(() => { try { return sessionStorage.getItem("laeti_welcome") !== "1"; } catch { return false; } });
   useEffect(() => {
     if (!token) return;
     api.call<Whoami>("whoami").then((w) => {
       setMe(w);
-      if (w.role === "admin") {
-        // Icônes et manifeste propres au gestionnaire (?v= force le rafraîchissement du cache)
-        document.querySelector<HTMLLinkElement>("link[rel=manifest]")?.setAttribute("href", "manifest-admin.webmanifest?v=3");
-        document.querySelector<HTMLLinkElement>("link[rel=icon]")?.setAttribute("href", "admin-192.png?v=3");
-        document.querySelector<HTMLLinkElement>("link[rel=apple-touch-icon]")?.setAttribute("href", "admin-180.png?v=3");
-      }
-    }, (e) => setErr(e.message));
+      if (!demoRole) personalManifest(w);
+    }, (e) => {
+      // Lien révoqué ou invalide : on l'oublie pour ne pas rester bloqué dessus
+      if (/plus valable|introuvable|invalide/i.test(e.message)) forgetToken();
+      setErr(e.message);
+    });
   }, []);
 
   if (!token) return <NoLink />;
-  if (err) return <div className="page"><Empty title="Accès impossible">{err}. Demande un nouveau lien à ton gestionnaire.</Empty></div>;
+  if (err) return <div className="page"><Empty title="Accès impossible">{err}. Ouvre à nouveau le lien personnel qu'on t'a envoyé, ou demande-en un nouveau.</Empty></div>;
   if (!me) return <div className="page"><Loading /></div>;
-  if (welcome) return <Welcome me={me} onGo={() => { try { sessionStorage.setItem("laeti_welcome", "1"); } catch { /* */ } setWelcome(false); }} />;
+  // Directement l'espace correspondant au lien : gestionnaire ou agent, sans écran intermédiaire
   return (
     <AppProvider api={api} me={me} demo={!!demoRole}>
       <NavProvider initialTab={me.role === "admin" ? "planning" : "home"}>
@@ -55,31 +85,10 @@ function Root() {
   );
 }
 
-function Welcome({ me, onGo }: { me: Whoami; onGo: () => void }) {
-  const admin = me.role === "admin";
-  return (
-    <div className="welcome">
-      <div className="welcome-in">
-        <div className="welcome-tag" aria-hidden="true"><span /></div>
-        <h1 className="welcome-name">SLPCK CORP</h1>
-        <p className="welcome-line">{admin ? "Ménages, logements et agents, au même endroit." : "Tes ménages du jour, pièce par pièce."}</p>
-        <p className="welcome-hi">Bonjour {firstName(me.name)}</p>
-        <Button size="lg" block className="welcome-go" onClick={onGo}>{admin ? "Ouvrir le planning" : "Voir mes missions"}</Button>
-      </div>
-    </div>
-  );
-}
-
 function NoLink() {
   return (
     <div className="page">
-      <Empty title="Lien d'accès manquant">Ouvre l'appli avec le lien personnel que ton gestionnaire t'a envoyé.</Empty>
-      <div className="card flat" style={{ textAlign: "center" }}>
-        <p className="t-sub" style={{ marginTop: 0 }}>Envie de faire le tour sans compte ?</p>
-        <div className="row gap-s" style={{ justifyContent: "center" }}>
-          <a className="btn" href="?demo=agent">Démo agent</a><a className="btn" href="?demo=admin">Démo gestionnaire</a>
-        </div>
-      </div>
+      <Empty title="Lien d'accès manquant">Ouvre l'appli avec le lien personnel qu'on t'a envoyé (il ressemble à …/SLPCK-Immo/?t=…). Ensuite, ajoute la page à ton écran d'accueil depuis ce lien : l'appli s'ouvrira toujours directement sur ton espace.</Empty>
     </div>
   );
 }

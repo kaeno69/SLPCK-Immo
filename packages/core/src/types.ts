@@ -47,6 +47,8 @@ export interface Property extends PropertyInfo {
   cleaner_id: string | null;
   /** Identifiant du lien public Upsell (…/?boutique=…) */
   public_id?: string;
+  /** Tarif du ménage payé à l'agent pour ce logement (en centimes) */
+  price_cents?: number;
   last_sync_at: string | null;
   last_sync_error: string | null;
 }
@@ -79,6 +81,8 @@ export interface Mission {
   cleaner: { id: string; name: string } | null;
   /** Prestations Upsell à réaliser pendant cette mission */
   upsells?: UpsellEntry[];
+  /** Plateforme d'origine de la réservation (airbnb, booking), si connue */
+  channel?: string | null;
 }
 
 export interface MissionDetail extends Mission { photos: Photo[]; reports: Report[] }
@@ -97,7 +101,8 @@ export interface Report {
   photos: { id: string; url: string }[];
 }
 
-export interface MyMissions { today: string; missions: Mission[]; open_reports: number; /** Logements attribués à l'agent */ properties?: PropertyInfo[]; }
+export interface MyMissions { today: string; missions: Mission[]; open_reports: number; /** Logements attribués à l'agent */ properties?: PropertyInfo[];
+  /** Compteur de l'agent : ménages faits ce mois-ci */ counter?: { month: string; count: number } | null; }
 
 export interface Dashboard {
   today: string;
@@ -137,8 +142,14 @@ export interface ComptaPayment {
 }
 export interface ComptaAgent {
   id: string; name: string; phone: string; active: boolean;
-  rate_cents: number; n_missions: number; n_to_validate: number;
-  missions: { id: string; date: string; kind: MissionKind; status: MissionStatus; title: string; property_name: string }[];
+  n_missions: number; n_to_validate: number;
+  missions: { id: string; date: string; kind: MissionKind; status: MissionStatus; title: string; property_id: string; property_name: string; price_cents: number }[];
+  /** Ménages du mois regroupés par logement, au tarif de chaque logement */
+  by_property: { property_id: string; name: string; count: number; price_cents: number; total_cents: number }[];
+  /** Ménages dont le logement n'a pas encore de tarif */
+  missing_price: number;
+  /** Missions spéciales faites (non comptées comme ménages) */
+  n_specials: number;
   missions_cents: number; entries: ComptaEntry[]; supplements_cents: number; total_cents: number;
   payment: ComptaPayment | null;
 }

@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Avatar, Button, Empty, Field, Icon, Loading, useToast } from "@laeti/ui";
-import { firstName, waPhone, type Cleaner, type Property } from "@laeti/core";
-import { useApp, useNav } from "../app";
+import { euros, firstName, waPhone, type Cleaner, type ComptaMonth, type Property } from "@laeti/core";
+import { useApp, useData, useNav } from "../app";
 import { TopBar, copy } from "../shared";
 import { useDash } from "./AdminApp";
 
@@ -30,6 +30,8 @@ export function Agents() {
   const nav = useNav();
   const toast = useToast();
   const { data, error } = useDash();
+  const mo = data?.today.slice(0, 7) ?? "";
+  const compta = useData<ComptaMonth>(`compta:${mo}`, (a) => (mo ? a.call("compta_month", { month: mo }) : Promise.resolve(null as unknown as ComptaMonth)));
   if (error && !data) return <div className="page wide"><Empty title="Agents indisponibles">{error}</Empty></div>;
   if (!data) return <div className="page wide"><TopBar title="Agents" /><Loading /></div>;
   return (
@@ -46,6 +48,9 @@ export function Agents() {
               <div className="grow">
                 <span className="t-h">{c.name}</span>
                 <div className="t-sub">{c.phone ? c.phone + " · " : ""}{upcoming} mission{upcoming > 1 ? "s" : ""} à venir</div>
+                {(() => { const a = compta.data?.agents.find((x) => x.id === c.id); return a ? (
+                  <div className="agent-counter"><b className="t-num">{a.n_missions}</b> ménage{a.n_missions > 1 ? "s" : ""} fait{a.n_missions > 1 ? "s" : ""} ce mois-ci · <b className="t-num">{euros(a.missions_cents)}</b></div>
+                ) : null; })()}
               </div>
               <Button size="sm" icon="edit" onClick={() => nav.push({ type: "agent", id: c.id })}>Modifier</Button>
             </div>

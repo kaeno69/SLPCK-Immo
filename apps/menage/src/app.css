@@ -456,3 +456,14 @@
 .shop-stay { display: flex; gap: 12px; align-items: center; padding: 14px 16px; border-radius: 18px; background: var(--brand-soft); color: var(--brand-text); }
 .shop-stay b { display: block; color: var(--ink); }
 .shop-stay span span { display: block; color: var(--ink-2); }
+.cb-props { display: grid; gap: 10px; padding: 12px 14px; border-radius: 16px; background: var(--sunk); }
+.cb-prop { display: flex; align-items: center; gap: 10px; }
+.cb-missing { border: 0; background: none; padding: 0; color: var(--amber); font: inherit; font-size: 13px; font-weight: 600; text-decoration: underline; cursor: pointer; }
+.ch-tag { display: inline-flex; align-items: center; flex: none; height: 18px; padding: 0 6px; border-radius: 6px; border: 1px solid var(--line); color: var(--ink-3); font-size: 10.5px; font-weight: 700; letter-spacing: .01em; line-height: 1; white-space: nowrap; background: transparent; }
+.ch-tag.sm { height: 15px; padding: 0 4px; font-size: 9.5px; border-radius: 4px; }
+.tg-time { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; }
+.tg-time .ch-tag { margin-left: auto; }
+.counter-card { display: flex; align-items: baseline; gap: 10px; padding: 16px 18px; border-radius: 20px; background: var(--brand-soft); color: var(--brand-text); }
+.counter-card b { font-size: 34px; font-weight: 700; letter-spacing: -.02em; color: var(--ink); }
+.agent-counter { margin-top: 4px; font-size: 14px; color: var(--ink-2); }
+.agent-counter b { color: var(--ink); }

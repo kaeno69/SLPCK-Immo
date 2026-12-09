@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Button, Empty, Field, Icon, Loading, Thumb, useToast } from "@laeti/ui";
-import { DEFAULT_CHECKLIST, DEFAULT_CONSUMABLES, compressImage, fdatetime, pickFiles, slot, type Dashboard, type Property } from "@laeti/core";
+import { DEFAULT_CHECKLIST, DEFAULT_CONSUMABLES, compressImage, euros, fdatetime, parseEuros, pickFiles, slot, type Dashboard, type Property } from "@laeti/core";
 import { useApp, useNav } from "../app";
 import { TopBar, copy } from "../shared";
 import { shopUrl } from "./Upsell";
@@ -19,7 +19,7 @@ export function Properties() {
           <Thumb url={p.photo_url} />
           <div className="grow">
             <span className="t-h">{p.name}</span>
-            <div className="t-sub">{slot(p.default_start, p.default_end)} · {(() => { const ag = data.cleaners.filter((c) => c.property_ids?.includes(p.id)); return ag.length ? ag.map((c) => c.name.split(" ")[0]).join(", ") : "Aucun agent attribué"; })()}</div>
+            <div className="t-sub">{slot(p.default_start, p.default_end)} · {p.price_cents ? `${euros(p.price_cents)} le ménage` : "tarif à définir"} · {(() => { const ag = data.cleaners.filter((c) => c.property_ids?.includes(p.id)); return ag.length ? ag.map((c) => c.name.split(" ")[0]).join(", ") : "Aucun agent attribué"; })()}</div>
             <div className="t-muted">{p.ical_urls.length ? `${p.ical_urls.length} calendrier${p.ical_urls.length > 1 ? "s" : ""} · ${p.last_sync_at ? "synchro " + fdatetime(p.last_sync_at) : "jamais synchronisé"}` : "Pas de calendrier : missions ajoutées à la main"}</div>
             {p.last_sync_error && <div className="t-small" style={{ color: "var(--danger)", fontWeight: 700 }}>{p.last_sync_error}</div>}
           </div>
@@ -46,13 +46,17 @@ function PropertyFormBody({ d, p }: { d: Dashboard; p?: Property }) {
     start: p?.default_start ?? "10:00", end: p?.default_end ?? "16:00", cleaner: p ? p.cleaner_id ?? "" : d.cleaners[0]?.id ?? "",
     apply: true, checklist: (p?.checklist ?? DEFAULT_CHECKLIST).join("\n"), consumables: (p?.consumables ?? DEFAULT_CONSUMABLES).join("\n"),
     notes: p?.notes ?? "", access: p?.access_info ?? "", equipment: p?.equipment ?? "",
+    price: p?.price_cents ? (p.price_cents / 100).toFixed(2).replace(".", ",") : "",
   });
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
     setF({ ...f, [k]: e.target.type === "checkbox" ? (e.target as HTMLInputElement).checked : e.target.value });
   const lines = (v: string) => v.split("\n").map((x) => x.trim()).filter(Boolean);
 
   const save = async () => {
+    const price = f.price.trim() ? parseEuros(f.price) : 0;
+    if (price === null || price < 0) throw new Error("Tarif du ménage invalide : écris par exemple 25 ou 32,50");
     const r = await api.call("property_save", {
+      price_cents: price,
       id: p?.id, name: f.name.trim(), address: f.address.trim(), ical_urls: lines(f.ical), default_start: f.start, default_end: f.end,
       cleaner_id: f.cleaner, apply_cleaner: f.apply, checklist: lines(f.checklist), consumables: lines(f.consumables),
       notes: f.notes.trim(), access_info: f.access.trim(), equipment: f.equipment.trim(),
@@ -86,6 +90,9 @@ function PropertyFormBody({ d, p }: { d: Dashboard; p?: Property }) {
       </section>
       <section className="card">
         <h3 className="t-h" style={{ marginBottom: 12 }}>Ménages</h3>
+        <Field label="Tarif du ménage" hint="Montant payé à l'agent pour chaque ménage de ce logement. La Comptabilité l'utilise automatiquement.">
+          <span className="euro-input"><input inputMode="decimal" value={f.price} onChange={set("price")} placeholder="25,00" aria-label="Tarif du ménage en euros" /><span>€</span></span>
+        </Field>
         <div className="grid-2"><Field label="Ménage de"><input type="time" value={f.start} onChange={set("start")} /></Field><Field label="à"><input type="time" value={f.end} onChange={set("end")} /></Field></div>
         <Field label="Agent attitré" hint="Il reçoit automatiquement les ménages créés par le calendrier, et ce logement lui est attribué. D'autres agents peuvent y être attribués depuis l'onglet Agents."><select value={f.cleaner} onChange={set("cleaner")}><option value="">Aucun</option>{d.cleaners.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
         {p && <label className="check"><input type="checkbox" checked={f.apply} onChange={set("apply")} /><span>Appliquer l'agent et l'horaire aux ménages à venir déjà créés</span></label>}

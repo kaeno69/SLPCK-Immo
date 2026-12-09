@@ -21,17 +21,18 @@ export function demoTransport(role: "admin" | "cleaner"): Transport {
   ];
   const base = { account_id: "acc1", checklist: DEFAULT_CHECKLIST, consumables: DEFAULT_CONSUMABLES, ical_urls: ["https://www.airbnb.fr/calendar/ical/123456.ics?s=demo"], last_sync_at: new Date().toISOString(), last_sync_error: null as string | null };
   const properties: any[] = [
-    { ...base, id: "p1", name: "T2 rue du 1er Mai", address: "12 rue Paul Bert, 69003 Lyon", photo_url: photoOf(150, "T2 rue du 1er Mai"), default_start: "11:00", default_end: "14:00", cleaner_id: "c1",
+    { ...base, id: "p1", name: "T2 rue du 1er Mai", address: "12 rue Paul Bert, 69003 Lyon", photo_url: photoOf(150, "T2 rue du 1er Mai"), price_cents: 2500, default_start: "11:00", default_end: "14:00", cleaner_id: "c1",
       notes: "Linge sale dans le grand sac bleu de l'entrée.\nLocal poubelles au fond de la cour, à droite.", access_info: "Boîte à clés à gauche de la porte : code 2580.\nDigicode immeuble : B4712. 2e étage, porte de droite.", equipment: "Aspirateur et serpillière dans le placard de l'entrée.\nProduits sous l'évier.", stock: { "Papier toilette": 6, "Sacs poubelle": 2, "Éponges": 1, "Café / thé": 4, "Draps": 3, "Serviettes de bain": 5 } },
-    { ...base, id: "p2", name: "Studio Jean-Jaurès", address: "4 place Jean-Jaurès, 42000 Saint-Étienne", photo_url: photoOf(30, "Studio Jean-Jaurès"), default_start: "10:30", default_end: "12:30", cleaner_id: "c1",
+    { ...base, id: "p2", name: "Studio Jean-Jaurès", address: "4 place Jean-Jaurès, 42000 Saint-Étienne", photo_url: photoOf(30, "Studio Jean-Jaurès"), price_cents: 1800, ical_urls: ["https://admin.booking.com/hotel/hoteladmin/ical.html?t=demo"], default_start: "10:30", default_end: "12:30", cleaner_id: "c1",
       notes: "Bien aérer : odeur de friture si la fenêtre reste fermée.", access_info: "Clés chez le caviste en bas (ouvert dès 9h30).", equipment: "", stock: { "Papier toilette": 2, "Lessive": 1 } },
-    { ...base, id: "p3", name: "Maison des Écluses", address: "8 quai des Écluses, 01000 Bourg-en-Bresse", photo_url: null, default_start: "10:00", default_end: "15:00", cleaner_id: "c2", ical_urls: [], notes: "", access_info: "Portail : 0409#", equipment: "Lave-linge dans le garage.", stock: {} },
-    { ...base, id: "p4", name: "Duplex Croix-Rousse", address: "21 montée de la Grande-Côte, 69001 Lyon", photo_url: null, default_start: "10:00", default_end: "13:00", cleaner_id: "c2", ical_urls: [], notes: "", access_info: "", equipment: "", stock: {} },
+    { ...base, id: "p3", name: "Maison des Écluses", address: "8 quai des Écluses, 01000 Bourg-en-Bresse", photo_url: null, price_cents: 4000, default_start: "10:00", default_end: "15:00", cleaner_id: "c2", ical_urls: [], notes: "", access_info: "Portail : 0409#", equipment: "Lave-linge dans le garage.", stock: {} },
+    { ...base, id: "p4", name: "Duplex Croix-Rousse", address: "21 montée de la Grande-Côte, 69001 Lyon", photo_url: null, price_cents: 0, default_start: "10:00", default_end: "13:00", cleaner_id: "c2", ical_urls: [], notes: "", access_info: "", equipment: "", stock: {} },
   ];
   const M = (o: any) => ({
     id: uid(), cleaner_id: "c1", status: "a_faire", kind: "menage", title: null, description: "", checklist: [], checklist_state: {}, require_photo: true,
-    source: "ical", guest_label: null, comment: "", started_at: null, finished_at: null, photos: [] as any[], upsells: [] as any[], ...o,
+    source: "ical", channel: null as string | null, guest_label: null, comment: "", started_at: null, finished_at: null, photos: [] as any[], upsells: [] as any[], ...o,
     start_time: o.start_time ?? properties.find((p) => p.id === o.property_id).default_start, end_time: o.end_time ?? properties.find((p) => p.id === o.property_id).default_end,
+    ...((o.source ?? "ical") === "ical" && !("channel" in o) ? { channel: (properties.find((p) => p.id === o.property_id).ical_urls[0] ?? "").includes("booking") ? "booking" : (properties.find((p) => p.id === o.property_id).ical_urls[0] ?? "").includes("airbnb") ? "airbnb" : null } : {}),
   });
   const missions: any[] = [
     M({ property_id: "p2", date: today, status: "en_cours", started_at: new Date(Date.now() - 40 * 60000).toISOString(),
@@ -100,7 +101,8 @@ export function demoTransport(role: "admin" | "cleaner"): Transport {
   const A: Record<string, (b: any) => any> = {
     whoami: () => ({ role, name: me ? me.name : acc.owner_name, admin: me ? null : { id: "ad1", is_primary: true }, account: { name: acc.name, owner_name: acc.owner_name, is_owner: acc.is_owner }, emergency: { name: acc.emergency_name, phone: acc.emergency_phone } }),
     my_missions: () => ({ today, missions: sorted(missions.filter((m) => !me || (m.cleaner_id === me.id && me.property_ids.includes(m.property_id)))).map(shape), open_reports: reports.filter((r) => r.status === "nouveau" && (!me || r.cleaner_id === me.id)).length,
-      properties: properties.filter((p) => !me || me.property_ids.includes(p.id)).map((p) => propLite(p.id)) }),
+      properties: properties.filter((p) => !me || me.property_ids.includes(p.id)).map((p) => propLite(p.id)),
+      counter: me ? { month: monthOf(today), count: missions.filter((m) => m.cleaner_id === me.id && m.kind === "menage" && monthOf(m.date) === monthOf(today) && ["terminee", "validee"].includes(m.status)).length } : null }),
     mission_get: (b) => ({ mission: detail(b.id) }),
     mission_start: (b) => { start(find(b.id)); return { mission: detail(b.id) }; },
     checklist_update: (b) => { const m = find(b.id); m.checklist_state = b.state; start(m); return { ok: true }; },
@@ -132,7 +134,7 @@ export function demoTransport(role: "admin" | "cleaner"): Transport {
     report_update: (b) => { reports.find((r) => r.id === b.id).status = b.status; return { ok: true }; },
     property_save: (b) => {
       if (!b.name) throw new Error("Donne un nom au logement");
-      const row = { name: b.name, address: b.address, ical_urls: b.ical_urls, default_start: b.default_start, default_end: b.default_end, cleaner_id: b.cleaner_id || null, checklist: b.checklist, consumables: b.consumables, notes: b.notes, access_info: b.access_info, equipment: b.equipment };
+      const row = { name: b.name, address: b.address, ical_urls: b.ical_urls, default_start: b.default_start, default_end: b.default_end, cleaner_id: b.cleaner_id || null, checklist: b.checklist, consumables: b.consumables, notes: b.notes, access_info: b.access_info, equipment: b.equipment, price_cents: b.price_cents ?? 0 };
       let p = properties.find((x) => x.id === b.id);
       if (p) Object.assign(p, row); else { p = { ...base, ...row, id: uid(), photo_url: null, stock: {} }; properties.push(p); }
       const ag = cleaners.find((x) => x.id === row.cleaner_id); if (ag && !ag.property_ids.includes(p.id)) ag.property_ids.push(p.id);
@@ -161,18 +163,23 @@ export function demoTransport(role: "admin" | "cleaner"): Transport {
     admin_new_link: (b) => { const a = admins.find((x) => x.id === (b.id ?? "ad1"))!; a.token = "demo-" + uid(); return { token: a.token }; },
     compta_month: (b) => {
       const calc = (c: any) => {
-        const ms = sorted(missions.filter((m) => m.cleaner_id === c.id && monthOf(m.date) === b.month && ["terminee", "validee"].includes(m.status)))
-          .map((m) => ({ id: m.id, date: m.date, kind: m.kind, status: m.status, title: m.kind === "speciale" && m.title ? m.title : propLite(m.property_id)?.name ?? "", property_name: propLite(m.property_id)?.name ?? "" }));
+        const done = missions.filter((m) => m.cleaner_id === c.id && monthOf(m.date) === b.month && ["terminee", "validee"].includes(m.status));
+        const nSpec = done.filter((m) => m.kind === "speciale").length;
+        const ms = sorted(done.filter((m) => m.kind === "menage"))
+          .map((m) => { const pr = properties.find((p) => p.id === m.property_id); return { id: m.id, date: m.date, kind: m.kind, status: m.status, title: m.kind === "speciale" && m.title ? m.title : pr?.name ?? "", property_id: m.property_id, property_name: pr?.name ?? "", price_cents: pr?.price_cents ?? 0 }; });
         const en = entries.filter((e) => e.cleaner_id === c.id && e.month === b.month);
         const sup = en.reduce((s2, e) => s2 + e.amount_cents, 0);
-        return { missions: ms, entries: en, n_missions: ms.length, n_to_validate: ms.filter((m) => m.status === "terminee").length, rate_cents: c.rate_cents ?? 0,
-          missions_cents: ms.length * (c.rate_cents ?? 0), supplements_cents: sup, total_cents: ms.length * (c.rate_cents ?? 0) + sup };
+        const g = new Map<string, any>();
+        for (const m of ms) { const x = g.get(m.property_id) ?? { property_id: m.property_id, name: m.property_name, count: 0, price_cents: m.price_cents, total_cents: 0 }; x.count++; x.total_cents += m.price_cents; g.set(m.property_id, x); }
+        const mc = ms.reduce((s2, m) => s2 + m.price_cents, 0);
+        return { missions: ms, entries: en, n_missions: ms.length, n_to_validate: ms.filter((m) => m.status === "terminee").length,
+          by_property: [...g.values()], missing_price: ms.filter((m) => !m.price_cents).length, n_specials: nSpec,
+          missions_cents: mc, supplements_cents: sup, total_cents: mc + sup };
       };
       const agents = cleaners.map((c: any) => ({ id: c.id, name: c.name, phone: c.phone, active: true, ...calc(c), payment: payments.find((p) => p.cleaner_id === c.id && p.month === b.month) ?? null }));
       const due = agents.reduce((s2, a) => s2 + (a.payment ? a.payment.total_cents : a.total_cents), 0), paid = agents.reduce((s2, a) => s2 + (a.payment ? a.payment.total_cents : 0), 0);
       return { month: b.month, agents, total_cents: due, paid_cents: paid, remaining_cents: due - paid };
     },
-    compta_rate_set: (b) => { cleaners.find((c: any) => c.id === b.cleaner_id)!.rate_cents = b.rate_cents; return { ok: true }; },
     compta_entry_add: (b) => {
       if (payments.some((p) => p.cleaner_id === b.cleaner_id && p.month === b.month)) throw new Error("Ce mois est déjà marqué payé pour cet agent : annule le paiement pour le modifier");
       if (!b.amount_cents) throw new Error("Indique un montant"); if (!b.label) throw new Error("Indique le motif du supplément");
@@ -181,7 +188,7 @@ export function demoTransport(role: "admin" | "cleaner"): Transport {
     compta_entry_delete: (b) => { const e = entries.find((x) => x.id === b.id); if (payments.some((p) => p.cleaner_id === e.cleaner_id && p.month === e.month)) throw new Error("Ce mois est déjà payé"); entries.splice(entries.indexOf(e), 1); return { ok: true }; },
     compta_pay: (b) => {
       const a = A.compta_month({ month: b.month }).agents.find((x: any) => x.id === b.cleaner_id);
-      payments.push({ id: uid(), cleaner_id: b.cleaner_id, month: b.month, missions: a.n_missions, rate_cents: a.rate_cents, missions_cents: a.missions_cents, supplements_cents: a.supplements_cents, total_cents: a.total_cents, paid_by: "Matthis", paid_at: new Date().toISOString() });
+      payments.push({ id: uid(), cleaner_id: b.cleaner_id, month: b.month, missions: a.n_missions, rate_cents: 0, missions_cents: a.missions_cents, supplements_cents: a.supplements_cents, total_cents: a.total_cents, paid_by: "Matthis", paid_at: new Date().toISOString() });
       return { ok: true };
     },
     compta_unpay: (b) => { const i = payments.findIndex((p) => p.cleaner_id === b.cleaner_id && p.month === b.month); if (i >= 0) payments.splice(i, 1); return { ok: true }; },

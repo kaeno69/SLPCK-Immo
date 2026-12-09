@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Avatar, Icon, Thumb, useToast } from "@laeti/ui";
 import { local, pickFiles, squareImage } from "@laeti/core";
 import { useProps } from "./Reports";
+import { useMine } from "./AgentApp";
 import { useApp } from "../app";
 import { SettingsCards, TopBar } from "../shared";
 import { APP_VERSION } from "../config";
@@ -11,6 +12,7 @@ export function Profile() {
   const toast = useToast();
   const [avatar, setAvatar] = useState(local.get("laeti_avatar", ""));
   const props = useProps();
+  const { data: mine } = useMine();
   return (
     <div className="page">
       <TopBar title="Profil" />
@@ -25,6 +27,12 @@ export function Profile() {
         </button>
         <div className="grow"><div className="t-title">{me.name}</div><div className="t-sub">{me.account.name}</div></div>
       </section>
+      {mine?.counter && (
+        <section className="counter-card" style={{ marginBottom: 18 }}>
+          <b className="t-num">{mine.counter.count}</b>
+          <span>ménage{mine.counter.count > 1 ? "s" : ""} fait{mine.counter.count > 1 ? "s" : ""} en {new Date(mine.counter.month + "-15T12:00:00").toLocaleDateString("fr-FR", { month: "long" })}</span>
+        </section>
+      )}
       {props && (
         <section style={{ marginBottom: 18 }}>
           <h2 className="section-title" style={{ marginTop: 0 }}>Mes logements · {props.length}</h2>

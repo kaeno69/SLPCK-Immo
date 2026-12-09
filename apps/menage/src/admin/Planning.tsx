@@ -4,6 +4,7 @@ import { addDays, capitalize, dayLabel, durationLabel, fdate, fshort, local, min
 import { AGENT_COLORS, TimeGrid } from "../timegrid";
 import { DayHead } from "../agent/Planning";
 import { MonthLabels } from "../month";
+import { ChannelTag } from "../channel";
 import { Segmented } from "@laeti/ui";
 import { useApp, useData, useNav } from "../app";
 import { PushNudge, TopBar } from "../shared";
@@ -16,6 +17,7 @@ export function AdminMeta({ m }: { m: Mission }) {
   return (
     <span className="meta" style={{ color: m.cleaner ? undefined : "var(--danger)" }}>
       <Icon name="user" />{m.cleaner?.name ?? "Sans agent"}{m.source === "manuel" && <span className="t-muted"> · ajoutée à la main</span>}
+      <ChannelTag c={m.channel} />
     </span>
   );
 }
@@ -129,7 +131,7 @@ export function AdminPlanning() {
         <>
           <Stepper label={`${dayLabel(r, t)} · ${fdate(r, { day: "numeric", month: "long" })}`} onPrev={() => setRef(addDays(r, -1))} onNext={() => setRef(addDays(r, 1))} onToday={r !== t ? () => setRef(null) : undefined} />
           <div style={{ overflowX: "auto" }}><div style={{ minWidth: cols.length * 170 + 60 }}>
-            <TimeGrid columns={cols} onOpen={open} colorOf={colorOf} hourHeight={60} />
+            <TimeGrid columns={cols} onOpen={open} colorOf={colorOf} hourHeight={60} showChannel />
           </div></div>
         </>
       );
@@ -142,7 +144,7 @@ export function AdminPlanning() {
         <Stepper label={`${A.getDate()} ${A.toLocaleDateString("fr-FR", { month: "short" })} – ${B.getDate()} ${B.toLocaleDateString("fr-FR", { month: "long", year: "numeric" })}`}
           onPrev={() => setRef(addDays(r, -7))} onNext={() => setRef(addDays(r, 7))} onToday={weekBounds(t)[0] !== a ? () => setRef(null) : undefined} />
         <div style={{ overflowX: "auto" }}><div style={{ minWidth: 760 }}>
-          <TimeGrid columns={days.map((d) => ({ key: d, date: d, highlight: d === t, head: <DayHead iso={d} today={t} />, missions: live.filter((m) => m.date === d) }))}
+          <TimeGrid showChannel columns={days.map((d) => ({ key: d, date: d, highlight: d === t, head: <DayHead iso={d} today={t} />, missions: live.filter((m) => m.date === d) }))}
             onOpen={open} colorOf={colorOf} hourHeight={52} subtitle={(m) => (m.kind === "speciale" ? m.property?.name : m.cleaner?.name ?? "Sans agent")} />
         </div></div>
       </>
