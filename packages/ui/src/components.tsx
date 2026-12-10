@@ -210,11 +210,11 @@ export function PhotoTag({ m, onClick, extra, color }: { m: Mission; onClick?: (
       <span className="phototag-hero">
         {photo && <img src={photo} alt="" loading="lazy" />}
         <span className="phototag-shade" />
-        <span className="phototag-time"><i style={{ background: color ?? "#8970EC" }} />{m.start_time ? hm(m.start_time) : "Libre"}{m.end_time ? ` → ${hm(m.end_time)}` : ""}</span>
+        <span className="phototag-top"><span className="phototag-time"><i style={{ background: color ?? "#8970EC" }} />{m.start_time ? hm(m.start_time) : "Libre"}{m.end_time ? ` → ${hm(m.end_time)}` : ""}</span>
         <span className="phototag-badges">
           {m.status !== "a_faire" && <StatusPill status={m.status} />}
           {!!ups.length && <span className="up-badge" title="Upsells commandés par le voyageur"><Icon name="gift" size={14} />Upsells{ups.length > 1 ? ` · ${ups.length}` : ""}</span>}
-        </span>
+        </span></span>
         <span className="phototag-title">{special && <small>Mission particulière</small>}{missionTitle(m)}</span>
       </span>
       <span className="phototag-body">

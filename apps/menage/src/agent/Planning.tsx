@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Button, Empty, Icon, IconButton, KeyTag, Loading, Segmented } from "@laeti/ui";
+import { Button, Empty, Icon, IconButton, Loading, PhotoTag, Segmented } from "@laeti/ui";
 import { addDays, capitalize, dayLabel, durationLabel, fdate, local, minutesBetween, plural, weekBounds, type Mission } from "@laeti/core";
 import { TimeGrid } from "../timegrid";
 import { MonthLabels } from "../month";
@@ -120,7 +120,7 @@ export function MissionsList() {
           {l.map((m) => (
             <div key={m.id} className="row top" style={{ marginBottom: 10, gap: 10 }}>
               <div className="mday"><span>{new Date(m.date + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "short" }).replace(".", "")}</span><b>{+m.date.slice(8)}</b></div>
-              <div className="grow"><KeyTag m={m} compact onClick={() => nav.push({ type: "mission", id: m.id })} extra={isNew(m) && <NewPill />} /></div>
+              <div className="grow" style={{ minWidth: 0 }}><PhotoTag m={m} onClick={() => nav.push({ type: "mission", id: m.id })} extra={isNew(m) && <NewPill />} /></div>
             </div>
           ))}
         </section>
