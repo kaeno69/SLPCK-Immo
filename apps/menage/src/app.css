@@ -485,3 +485,20 @@
 .up-paid { font-size: 15px; color: var(--ink-2); }
 .up-time { margin-top: 3px; font-size: 14.5px; color: var(--ink); }
 .up-time b { color: var(--brand-text); }
+
+/* Planning : photo du logement en fond des blocs (vues Jour et Semaine) */
+.tg-block.up { border: 2px solid #8970EC; }
+.tg-block.has-photo { background: #13111F; color: #fff; border-color: rgba(255,255,255,.1); }
+.tg-block.has-photo.up { border-color: #8970EC; }
+.tg-block.has-photo::before { z-index: 2; }
+.tg-block.has-photo > * { position: relative; z-index: 1; }
+.tg-block.has-photo > .tg-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0; }
+.tg-block.has-photo > .tg-shade { position: absolute; inset: 0; z-index: 0; background: linear-gradient(180deg, rgba(9,8,19,.9) 0%, rgba(9,8,19,.72) 55%, rgba(9,8,19,.3)); }
+.tg-block.has-photo.wide > .tg-shade { background: linear-gradient(90deg, rgba(9,8,19,.9) 0%, rgba(9,8,19,.7) 45%, rgba(9,8,19,.2)); }
+.tg-block.has-photo .tg-time { color: #E6E3F2; }
+.tg-block.has-photo .tg-title { color: #fff; text-shadow: 0 1px 6px rgba(0,0,0,.5); }
+.tg-block.has-photo .tg-sub { color: #D0CCE0; }
+.tg-block.has-photo .ch-tag { color: #D0CCE0; border-color: rgba(255,255,255,.3); }
+.tg-block.has-photo .tg-flag { color: #F3BC62; }
+.tg-block.has-photo.terminee > .tg-photo, .tg-block.has-photo.validee > .tg-photo { filter: grayscale(.6); opacity: .6; }
+.tg-block.has-photo.terminee .tg-title, .tg-block.has-photo.validee .tg-title { color: #D0CCE0; }

@@ -197,6 +197,38 @@ export function KeyTag({ m, onClick, compact, extra, today }: { m: Mission; onCl
   );
 }
 
+/** Carte de mission avec la photo du logement en fond (planning, vue Liste). */
+export function PhotoTag({ m, onClick, extra, color }: { m: Mission; onClick?: () => void; extra?: React.ReactNode; color?: string }) {
+  const special = m.kind === "speciale";
+  const sameDay = m.next_checkin && m.next_checkin === m.date;
+  const photo = m.property?.photo_url;
+  const ups = m.upsells ?? [];
+  return (
+    <div role="button" tabIndex={0} className={`phototag ${m.status}${photo ? "" : " nophoto"}${ups.length ? " up" : ""}`} onClick={onClick}
+      style={{ ["--tint" as string]: color ?? "#8970EC" }}
+      onKeyDown={(e) => { if ((e.key === "Enter" || e.key === " ") && e.target === e.currentTarget) { e.preventDefault(); onClick?.(); } }}>
+      <span className="phototag-hero">
+        {photo && <img src={photo} alt="" loading="lazy" />}
+        <span className="phototag-shade" />
+        <span className="phototag-time"><i style={{ background: color ?? "#8970EC" }} />{m.start_time ? hm(m.start_time) : "Libre"}{m.end_time ? ` → ${hm(m.end_time)}` : ""}</span>
+        <span className="phototag-badges">
+          {m.status !== "a_faire" && <StatusPill status={m.status} />}
+          {!!ups.length && <span className="up-badge" title="Upsells commandés par le voyageur"><Icon name="gift" size={14} />Upsells{ups.length > 1 ? ` · ${ups.length}` : ""}</span>}
+        </span>
+        <span className="phototag-title">{special && <small>Mission particulière</small>}{missionTitle(m)}</span>
+      </span>
+      <span className="phototag-body">
+        {special && <span className="meta"><Icon name="home" />{m.property?.name}</span>}
+        {extra}
+        {!!ups.length && <span className="phototag-ups">{ups.map((u, i) => <span key={i}>{u.name}{u.qty > 1 ? ` ×${u.qty}` : ""}{u.time ? ` (${u.time.replace(":", " h ")})` : ""}</span>)}</span>}
+        {m.next_checkin && m.status !== "annulee" && (
+          <span className={`meta${sameDay ? " arrival" : ""}`}><Icon name="key" />{sameDay ? "Voyageurs attendus le jour même" : `Prochaine arrivée ${new Date(m.next_checkin + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" })}`}</span>
+        )}
+      </span>
+    </div>
+  );
+}
+
 // ------------------------------------------------------------ navigation par onglets
 
 export interface TabDef { key: string; label: string; icon: IconName; badge?: number; /** libellé court pour la barre du bas */ short?: string }

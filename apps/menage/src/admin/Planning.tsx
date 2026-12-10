@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Button, Chips, Empty, Icon, IconButton, KeyTag, Loading, useToast } from "@laeti/ui";
+import { Button, Chips, Empty, Icon, IconButton, Loading, PhotoTag, useToast } from "@laeti/ui";
 import { addDays, capitalize, dayLabel, durationLabel, fdate, fshort, local, minutesBetween, plural, weekBounds, type ArchiveMission, type Mission, type SyncResult } from "@laeti/core";
 import { AGENT_COLORS, TimeGrid } from "../timegrid";
 import { DayHead } from "../agent/Planning";
@@ -102,7 +102,7 @@ export function AdminPlanning() {
         <section key={d}>
           <h2 className="section-title" style={d === t ? { color: "var(--brand-text)" } : undefined}>{d === t ? "Aujourd'hui · " : ""}{capitalize(fdate(d))}</h2>
           <div className="mission-grid">{list.filter((m) => m.date === d).map((m) => (
-            <KeyTag key={m.id} m={m} compact onClick={() => nav.push({ type: "mission", id: m.id })} extra={<><AdminMeta m={m} />{isNew(m) && <NewPill />}</>} />
+            <PhotoTag key={m.id} m={m} color={colorOf(m)} onClick={() => nav.push({ type: "mission", id: m.id })} extra={<><AdminMeta m={m} />{isNew(m) && <NewPill />}</>} />
           ))}</div>
         </section>
       )) : <div className="card flat" style={{ marginTop: 10 }}><span className="t-sub">Rien à afficher ici.</span></div>}
