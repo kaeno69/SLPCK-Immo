@@ -502,3 +502,28 @@
 .tg-block.has-photo .tg-flag { color: #F3BC62; }
 .tg-block.has-photo.terminee > .tg-photo, .tg-block.has-photo.validee > .tg-photo { filter: grayscale(.6); opacity: .6; }
 .tg-block.has-photo.terminee .tg-title, .tg-block.has-photo.validee .tg-title { color: #D0CCE0; }
+
+/* Planning (Jour, Semaine) : badge Upsells et fiche du ménage à droite */
+.tg-upn { display: inline-flex; align-items: center; gap: 3px; margin-left: auto; padding: 1px 6px 1px 4px; border-radius: 999px; background: #8970EC; color: #090813; font-size: 11px; font-weight: 700; flex: none; }
+.tg-block.sel { outline: 2px solid var(--ink); outline-offset: 1px; z-index: 3; }
+.peek-layout { display: flex; gap: 18px; align-items: flex-start; }
+.peek { width: 340px; flex: none; position: sticky; top: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 22px; overflow: hidden; }
+.peek-hero { position: relative; height: 132px; color: #fff; background: linear-gradient(135deg, color-mix(in srgb, var(--tint) 60%, #13111F), #13111F 85%); }
+.peek-hero img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.peek-hero > button { position: absolute; right: 10px; top: 10px; background: rgba(9,8,19,.6); color: #fff; border-color: transparent; }
+.peek-hero-text { position: absolute; left: 16px; right: 16px; bottom: 12px; display: grid; gap: 2px; }
+.peek-hero-text small { font-size: 12px; font-weight: 600; color: #C9BDFB; }
+.peek-hero-text b { font-family: var(--f-display); font-size: 17px; font-weight: 600; line-height: 1.2; text-shadow: 0 1px 8px rgba(0,0,0,.45); }
+.peek-body { padding: 16px; display: grid; gap: 12px; }
+.peek-avatar { width: 38px; height: 38px; flex: none; border-radius: 50%; background: var(--brand-soft); color: var(--brand-text); display: grid; place-items: center; font-weight: 700; }
+.peek-ups { border: 1.5px solid #8970EC; border-radius: 16px; padding: 12px 14px 2px; background: color-mix(in srgb, #8970EC 8%, var(--surface)); }
+.peek-ups-head { display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 700; color: var(--brand-text); padding-bottom: 8px; }
+.peek-up { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; border-top: 1px solid var(--line); }
+.peek-up-when { width: 58px; flex: none; display: grid; }
+.peek-up-when b { font-size: 15px; }
+.peek-up-when small, .peek-up small { font-size: 12px; color: var(--ink-3); }
+.peek-up b { font-size: 14px; font-weight: 600; display: block; }
+.peek-up small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 2px; }
+.peek-up-price { font-size: 13px; font-weight: 600; color: var(--brand-text); white-space: nowrap; }
+.peek-none { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--ink-3); padding: 10px 12px; border: 1px dashed var(--line); border-radius: 12px; }
+.page.wide.peeking { max-width: 1400px; }

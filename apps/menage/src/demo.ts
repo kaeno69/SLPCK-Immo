@@ -115,7 +115,7 @@ export function demoTransport(role: "admin" | "cleaner"): Transport {
     push_key: () => { throw new Error("Notifications indisponibles en mode démo"); },
     push_status: () => ({ registered: false }), push_subscribe: () => ({ ok: true }), push_unsubscribe: () => ({ ok: true }), push_test: () => ({ sent: 0 }),
 
-    dashboard: () => ({ today, properties: clone(properties), cleaners: clone(cleaners), missions: sorted(missions).map(shape), reports: reports.map(shapeR), admin_token: "demo-admin" }),
+    dashboard: () => ({ today, properties: clone(properties), cleaners: clone(cleaners), missions: sorted(missions).map(shape), reports: reports.map(shapeR), stays: demoStays(), admin_token: "demo-admin" }),
     sync_now: () => ({ results: properties.filter((p) => p.ical_urls.length).map((p) => ({ property: p.name, created: 0, updated: 0, cancelled: 0, error: null })) }),
     archive: () => ({ retention_days: 30, missions: sorted(missions.filter((m) => ["terminee", "validee"].includes(m.status))).reverse().map((m) => ({ ...shape(m), n_avant: m.photos.filter((p: any) => p.kind === "avant").length, n_apres: m.photos.filter((p: any) => p.kind === "apres").length, purge_on: addDays(m.date, 31) })) }),
     recap: (b) => ({ missions: sorted(missions.filter((m) => m.date.startsWith(b.month) && ["terminee", "validee"].includes(m.status))).map(shape) }),
@@ -198,6 +198,18 @@ export function demoTransport(role: "admin" | "cleaner"): Transport {
     account_save: (b) => { const a = accounts.find((x) => x.id === b.id); if (a && "active" in b) a.active = b.active; else if (a) Object.assign(a, b); else accounts.push({ id: uid(), name: b.name, owner_name: b.owner_name, contact: b.contact, notes: b.notes, is_owner: false, active: true, created_at: new Date().toISOString(), admin_token: "demo-" + uid() }); return { ok: true }; },
     account_new_link: (b) => { accounts.find((x) => x.id === b.id)!.admin_token = "demo-" + uid(); return { ok: true }; },
   };
+
+  function demoStays() {
+    return resv.map((r) => {
+      const os = orders.filter((o) => o.status === "planifiee" && (o.reservation_id === r.id || (o.property_id === r.property_id && o.arrival === r.start && o.departure === r.end)));
+      return {
+        id: r.id, property_id: r.property_id, start: r.start, end: r.end, source: r.property_id === "p2" ? "booking" : "airbnb",
+        guest_name: os[0]?.guest_name ?? null,
+        upsells: os.flatMap((o) => o.items.map((it: any) => ({ order_id: o.id, item_id: it.item_id, reference: o.reference, name: it.name, qty: it.qty ?? 1,
+          date: it.timing === "depart" ? o.departure : it.timing === "arrivee" ? o.arrival : (it.date ?? o.arrival), time: it.time ?? null }))),
+      };
+    });
+  }
 
   // ------------------------------------------------------------ Upsell
   for (const p of properties) p.public_id = "demo-" + p.id;

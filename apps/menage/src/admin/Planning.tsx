@@ -1,7 +1,8 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Button, Chips, Empty, Icon, IconButton, Loading, PhotoTag, useToast } from "@laeti/ui";
 import { addDays, capitalize, dayLabel, durationLabel, fdate, fshort, local, minutesBetween, plural, weekBounds, type ArchiveMission, type Mission, type SyncResult } from "@laeti/core";
 import { AGENT_COLORS, TimeGrid } from "../timegrid";
+import { MissionPeek } from "./MissionPeek";
 import { DayHead } from "../agent/Planning";
 import { MonthLabels } from "../month";
 import { ChannelTag } from "../channel";
@@ -33,10 +34,14 @@ export function AdminPlanning() {
   const [who, setWho] = useState<string>("all");
   const [ref, setRef] = useState<string | null>(null);
   const isNew = useSeen(data?.missions, "admin");
+  const [peek, setPeek] = useState<string | null>(null);
+  const [wide, setWide] = useState(() => matchMedia("(min-width: 1360px)").matches);
+  useEffect(() => { const q = matchMedia("(min-width: 1360px)"); const f = () => setWide(q.matches); q.addEventListener?.("change", f); return () => q.removeEventListener?.("change", f); }, []);
   if (error && !data) return <div className="page wide"><Empty title="Tableau de bord indisponible">{error}</Empty></div>;
   if (!data) return <div className="page wide"><TopBar title="Planning" /><Loading /></div>;
   const t = data.today;
   const colorOf = (m: Mission) => { const i = data.cleaners.findIndex((c) => c.id === m.cleaner_id); return i < 0 ? "#FF5A6E" : AGENT_COLORS[i % AGENT_COLORS.length]; };
+  const peekM = wide && peek ? data.missions.find((m) => m.id === peek) ?? null : null;
   const ms = data.missions.filter((m) => who === "all" || (who === "none" ? !m.cleaner_id : m.cleaner_id === who));
 
   const sync = async () => {
@@ -72,7 +77,7 @@ export function AdminPlanning() {
   const days = [...new Set(list.map((m) => m.date))];
 
   return (
-    <div className="page wide">
+    <div className={`page wide${peekM && mode !== "list" && mode !== "month" ? " peeking" : ""}`}>
       {head}
       <PushNudge />
       {errs.length > 0 && <div className="notice bad" style={{ marginBottom: 14 }}><Icon name="alert" /><span>Calendrier illisible pour {errs.map((p) => p.name).join(", ")}. Vérifie le lien iCal dans Logements.</span></div>}
@@ -94,7 +99,10 @@ export function AdminPlanning() {
           <button type="button" className="chip" aria-pressed={who === "none"} onClick={() => setWho("none")}>Sans agent</button>
         </div>
       </div>
-      {mode !== "list" ? Grid() : <>
+      {mode !== "list" ? (peekM && mode !== "month" ? (
+        <div className="peek-layout"><div className="grow" style={{ minWidth: 0 }}>{Grid()}</div>
+          <MissionPeek m={peekM} stays={data.stays ?? []} color={colorOf(peekM)} onClose={() => setPeek(null)} onOpen={() => nav.push({ type: "mission", id: peekM.id })} /></div>
+      ) : Grid()) : <>
       <div style={{ margin: "4px 0 4px" }}>
         <Chips label="Filtrer" value={f} onChange={setF} options={[["upcoming", "À venir"], ["validate", "À valider", counts.validate], ["past", "Passées"], ["cancelled", "Annulées"], ["archive", "Photos archivées"]]} />
       </div>
@@ -113,7 +121,7 @@ export function AdminPlanning() {
   // Vues agenda : Jour (une colonne par agent) et Semaine (une colonne par jour)
   function Grid() {
     const r = ref ?? t, live = ms.filter((m) => m.status !== "annulee");
-    const open = (m: Mission) => nav.push({ type: "mission", id: m.id });
+    const open = (m: Mission) => (wide && mode !== "month" ? setPeek(peek === m.id ? null : m.id) : nav.push({ type: "mission", id: m.id }));
     if (mode === "month") return <MonthLabels missions={ms} properties={data!.properties} today={t} onOpen={open} showAgent cleanerColor={colorOf} />;
     if (mode === "day") {
       const list = live.filter((m) => m.date === r);
@@ -131,7 +139,7 @@ export function AdminPlanning() {
         <>
           <Stepper label={`${dayLabel(r, t)} · ${fdate(r, { day: "numeric", month: "long" })}`} onPrev={() => setRef(addDays(r, -1))} onNext={() => setRef(addDays(r, 1))} onToday={r !== t ? () => setRef(null) : undefined} />
           <div style={{ overflowX: "auto" }}><div style={{ minWidth: cols.length * 170 + 60 }}>
-            <TimeGrid columns={cols} onOpen={open} colorOf={colorOf} hourHeight={60} showChannel />
+            <TimeGrid columns={cols} onOpen={open} colorOf={colorOf} hourHeight={60} showChannel selectedId={peekM?.id} />
           </div></div>
         </>
       );
@@ -143,8 +151,9 @@ export function AdminPlanning() {
       <>
         <Stepper label={`${A.getDate()} ${A.toLocaleDateString("fr-FR", { month: "short" })} – ${B.getDate()} ${B.toLocaleDateString("fr-FR", { month: "long", year: "numeric" })}`}
           onPrev={() => setRef(addDays(r, -7))} onNext={() => setRef(addDays(r, 7))} onToday={weekBounds(t)[0] !== a ? () => setRef(null) : undefined} />
-        <div style={{ overflowX: "auto" }}><div style={{ minWidth: 760 }}>
+        <div style={{ overflowX: "auto" }}><div style={{ minWidth: peekM ? 680 : 760 }}>
           <TimeGrid showChannel columns={days.map((d) => ({ key: d, date: d, highlight: d === t, head: <DayHead iso={d} today={t} />, missions: live.filter((m) => m.date === d) }))}
+            selectedId={peekM?.id}
             onOpen={open} colorOf={colorOf} hourHeight={52} subtitle={(m) => (m.kind === "speciale" ? m.property?.name : m.cleaner?.name ?? "Sans agent")} />
         </div></div>
       </>

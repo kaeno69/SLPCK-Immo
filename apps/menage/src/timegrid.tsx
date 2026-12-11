@@ -37,7 +37,9 @@ function layout(list: Mission[]) {
   return out;
 }
 
-export function TimeGrid({ columns, onOpen, colorOf, compact, hourHeight = 56, subtitle, showChannel }: {
+export function TimeGrid({ columns, onOpen, colorOf, compact, hourHeight = 56, subtitle, showChannel, selectedId }: {
+  /** Mission dont la fiche est ouverte à côté */
+  selectedId?: string;
   /** Gestionnaire : affiche la provenance (Airbnb, Booking) */
   showChannel?: boolean;
   columns: GridColumn[];
@@ -93,13 +95,13 @@ export function TimeGrid({ columns, onOpen, colorOf, compact, hourHeight = 56, s
               const h = Math.max(22, y(b) - y(a) - 3);
               const sub = subtitle ? subtitle(m) : m.kind === "speciale" ? m.property?.name : undefined;
               return (
-                <button key={m.id} type="button" className={`tg-block ${m.status}${m.property?.photo_url ? " has-photo" : ""}${m.upsells?.length ? " up" : ""}${!compact && cols === 1 && columns.length <= 3 ? " wide" : ""}`} onClick={() => onOpen(m)}
+                <button key={m.id} type="button" className={`tg-block ${m.status}${m.property?.photo_url ? " has-photo" : ""}${m.upsells?.length ? " up" : ""}${!compact && cols === 1 && columns.length <= 3 ? " wide" : ""}${m.id === selectedId ? " sel" : ""}`} onClick={() => onOpen(m)}
                   title={`${missionTitle(m)} · ${hm(m.start_time)} – ${hm(m.end_time)}`}
                   style={{ top: y(a), height: h, left: `calc(${(col * 100) / cols}% + 3px)`, width: `calc(${100 / cols}% - 6px)`, ["--stripe" as string]: colorOf?.(m) }}>
                   {m.property?.photo_url && <><img className="tg-photo" src={m.property.photo_url} alt="" loading="lazy" /><span className="tg-shade" /></>}
                   {!(compact && cols > 1) && <>
-                    <span className="tg-time"><span>{hm(m.start_time)}{!compact && cols === 1 && m.end_time ? ` – ${hm(m.end_time)}` : ""}</span>{showChannel && cols === 1 && <ChannelTag c={m.channel} small />}</span>
-                    <span className="tg-title">{!!m.upsells?.length && <span className="tg-up" title="Upsells"><Icon name="gift" size={12} /></span>}{missionTitle(m)}</span>
+                    <span className="tg-time"><span>{hm(m.start_time)}{!compact && cols === 1 && m.end_time ? ` – ${hm(m.end_time)}` : ""}</span>{showChannel && cols === 1 && <ChannelTag c={m.channel} small />}{!!m.upsells?.length && <span className="tg-upn" title={`${m.upsells.length} Upsell${m.upsells.length > 1 ? "s" : ""} pour ce séjour`}><Icon name="gift" size={11} />{m.upsells.length}</span>}</span>
+                    <span className="tg-title">{missionTitle(m)}</span>
                   </>}
                   {!compact && sub && h > 64 && <span className="tg-sub">{sub}</span>}
                   {!compact && h > 84 && m.next_checkin === m.date && m.status !== "annulee" && <span className="tg-flag">Voyageurs le jour même</span>}

@@ -104,12 +104,27 @@ export interface Report {
 export interface MyMissions { today: string; missions: Mission[]; open_reports: number; /** Logements attribués à l'agent */ properties?: PropertyInfo[];
   /** Compteur de l'agent : ménages faits ce mois-ci */ counter?: { month: string; count: number } | null; }
 
+export interface StayUpsell { order_id: string; item_id: string; reference: string; name: string; qty: number; date: string; time: string | null }
+/** Séjour d'un voyageur (calendrier Airbnb, Booking…) avec ses Upsells validés */
+export interface Stay {
+  id: string;
+  property_id: string;
+  /** Arrivée */
+  start: string;
+  /** Départ */
+  end: string;
+  source: string | null;
+  guest_name: string | null;
+  upsells: StayUpsell[];
+}
+
 export interface Dashboard {
   today: string;
   properties: Property[];
   cleaners: Cleaner[];
   missions: Mission[];
   reports: Report[];
+  stays?: Stay[];
   admin_token: string;
 }
 
