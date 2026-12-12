@@ -527,3 +527,10 @@
 .peek-up-price { font-size: 13px; font-weight: 600; color: var(--brand-text); white-space: nowrap; }
 .peek-none { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--ink-3); padding: 10px 12px; border: 1px dashed var(--line); border-radius: 12px; }
 .page.wide.peeking { max-width: 1400px; }
+
+/* Upsell : modification du prix d'une commande */
+.price-edit { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; }
+.price-edit input { width: 92px; height: 38px; padding: 0 10px; text-align: right; font: 600 15px/1 var(--f-text); font-variant-numeric: tabular-nums; border-radius: 10px; border: 1.5px solid var(--line); background: var(--sunk); color: var(--ink); }
+.price-edit input:focus { outline: none; border-color: var(--brand); }
+.price-edit input.invalid { border-color: var(--danger); }
+.price-total { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 16px; }

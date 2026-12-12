@@ -186,6 +186,8 @@ export interface TimeSlot { time: string; price_cents: number }
 export interface UpsellLine {
   item_id: string; name: string; icon: string; timing: UpsellTiming; qty: number; unit_cents: number; total_cents: number;
   date: string; time: string | null; description: string; instructions: string;
+  /** Prix demandé au départ, quand le gestionnaire a modifié le prix de la ligne */
+  original_cents?: number;
 }
 /** Ce que l'agent voit sur sa mission */
 export interface UpsellEntry {
@@ -219,7 +221,7 @@ export interface PublicShop {
 export type PublicItem = Pick<UpsellItem, "id" | "name" | "description" | "price_cents" | "icon" | "timing" | "ask_time" | "max_qty" | "category" | "time_slots">;
 export interface PublicOrder {
   reference: string; status: UpsellStatus; guest_name: string; arrival: string; departure: string; total_cents: number; created_at: string;
-  items: { name: string; icon: string; qty: number; unit_cents: number; total_cents: number; date: string; time: string | null }[];
+  items: { name: string; icon: string; qty: number; unit_cents: number; total_cents: number; original_cents: number | null; date: string; time: string | null }[];
   signaled_at: string | null; refuse_reason: string; property_name: string; transfer_label: string;
 }
 /** bank est null une fois la commande validée, refusée ou annulée */

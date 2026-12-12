@@ -314,7 +314,7 @@ export function demoTransport(role: "admin" | "cleaner"): Transport {
     const dd = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
     return { reference: o.reference, status: o.status, guest_name: o.guest_name, arrival: o.arrival, departure: o.departure, total_cents: o.total_cents, created_at: o.created_at,
       signaled_at: o.signaled_at, refuse_reason: o.status === "refusee" ? o.refuse_reason : "", property_name: pname, transfer_label: `${o.reference} ${plain} ${dd(o.arrival)}-${dd(o.departure)}`,
-      items: o.items.map((i: any) => ({ name: i.name, icon: i.icon, qty: i.qty, unit_cents: i.unit_cents, total_cents: i.total_cents, date: i.date, time: i.time })) };
+      items: o.items.map((i: any) => ({ name: i.name, icon: i.icon, qty: i.qty, unit_cents: i.unit_cents, total_cents: i.total_cents, original_cents: i.original_cents ?? null, date: i.date, time: i.time })) };
   };
   const pubBank = (o?: any) => (!o || ["en_attente", "signale"].includes(o.status) ? { holder: bank.holder, iban: bank.iban, bic: bank.bic, note: bank.note } : null);
   const cityOf = (a: string) => /\b\d{5}\s+([^,\n]+)/.exec(a)?.[1].trim() ?? "";
@@ -362,6 +362,20 @@ export function demoTransport(role: "admin" | "cleaner"): Transport {
     },
     public_order_get: (b: any) => { const o = orders.find((x) => x.reference === String(b.reference).toUpperCase()); if (!o) throw new Error("Commande introuvable"); return { order: pubOrder(o), bank: pubBank(o) }; },
     public_order_signal: (b: any) => { const o = orders.find((x) => x.reference === String(b.reference).toUpperCase()); if (o.status === "en_attente") { o.status = "signale"; o.signaled_at = new Date().toISOString(); } return { order: pubOrder(o), bank: pubBank(o) }; },
+    upsell_order_prices: (b: any) => {
+      const o = orders.find((x) => x.id === b.id);
+      o.items = o.items.map((it: any, k: number) => {
+        const v = Number(b.prices[k]); const original = it.original_cents ?? it.total_cents;
+        const line = { ...it, total_cents: v, unit_cents: Math.round(v / Math.max(1, it.qty)) };
+        if (v === original) delete line.original_cents; else line.original_cents = original;
+        return line;
+      });
+      o.total_cents = o.items.reduce((s: number, l: any) => s + l.total_cents, 0);
+      for (const m of missions) if (m.upsells?.length) m.upsells = m.upsells.map((u: any) => {
+        if (u.order_id !== o.id) return u; const l = o.items.find((x: any) => x.item_id === u.item_id); return l ? { ...u, total_cents: l.total_cents } : u;
+      });
+      return { total_cents: o.total_cents };
+    },
     upsell_order_refuse: (b: any) => { const o = orders.find((x) => x.id === b.id); if (o.status === "planifiee") unplace(o); Object.assign(o, { status: "refusee", refuse_reason: b.reason ?? "", decided_at: new Date().toISOString(), decided_by: "Matthis" }); return { ok: true }; },
   });
   for (const o of orders) o.reservation_id = resv.find((r) => r.property_id === o.property_id && r.start === o.arrival && r.end === o.departure)?.id ?? null;

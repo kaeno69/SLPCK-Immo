@@ -120,6 +120,16 @@ function OrderBody({ o, d }: { o: UpsellOrder; d: UpsellOverview }) {
     setPlaced(r.placements); invalidate(); toast(o.status === "planifiee" ? "Commande replacée sur le planning" : "Paiement validé : Upsells ajoutés à la réservation");
   };
   const step = o.status === "planifiee" ? 2 : o.status === "signale" ? 1 : 0;
+  const canPrice = o.status === "en_attente" || o.status === "signale" || o.status === "planifiee";
+  const [pricing, setPricing] = useState<string[] | null>(null);
+  const priced = pricing?.map((v) => parseEuros(v));
+  const newTotal = priced && priced.every((v) => v != null && v >= 0) ? (priced as number[]).reduce((s, v) => s + v, 0) : null;
+  const savePrices = async () => {
+    if (newTotal == null) return;
+    await api.call("upsell_order_prices", { id: o.id, prices: priced });
+    invalidate(); setPricing(null);
+    toast(o.status === "en_attente" ? `Nouveau montant : ${euros(newTotal)}. Le voyageur le voit sur sa page de paiement.` : `Prix mis à jour : ${euros(newTotal)}`);
+  };
   return (
     <div className="page">
       <TopBar title={o.guest_name} back />
@@ -158,17 +168,51 @@ function OrderBody({ o, d }: { o: UpsellOrder; d: UpsellOverview }) {
       </section>
 
       <section className="card">
-        <h3 className="t-h" style={{ marginBottom: 8 }}>Prestations</h3>
+        <div className="row gap-s" style={{ marginBottom: 8 }}>
+          <h3 className="t-h grow">Prestations</h3>
+          {canPrice && !pricing && <Button size="sm" icon="edit" onClick={() => setPricing(o.items.map((i) => (i.total_cents / 100).toFixed(2).replace(".", ",")))}>Modifier le prix</Button>}
+        </div>
+        {pricing && (
+          <p className="t-muted" style={{ margin: "0 0 6px" }}>
+            {o.status === "en_attente" ? "Le voyageur verra le nouveau montant sur sa page de paiement, avant de faire son virement."
+              : o.status === "signale" ? "Le voyageur a déjà signalé son virement : vérifie le montant reçu sur ton compte."
+              : "La commande est déjà validée : le nouveau prix est aussi mis à jour dans la fiche du ménage."}
+          </p>
+        )}
         {o.items.map((i, k) => (
           <div key={k} className="up-line">
             <span className="shop-item-ic sm"><Icon name={upsellIcon(i.icon)} size={18} /></span>
             <div className="grow">
-              <div className="row gap-s"><b className="grow">{i.name}{i.qty > 1 ? ` × ${i.qty}` : ""}</b><b className="t-num">{euros(i.total_cents)}</b></div>
+              <div className="row gap-s">
+                <b className="grow">{i.name}{i.qty > 1 ? ` × ${i.qty}` : ""}</b>
+                {pricing ? (
+                  <span className="price-edit">
+                    <input inputMode="decimal" aria-label={`Prix de ${i.name}`} value={pricing[k]} className={priced?.[k] == null ? "invalid" : ""}
+                      onChange={(e) => setPricing(pricing.map((v, j) => (j === k ? e.target.value : v)))} onFocus={(e) => e.target.select()} />€
+                  </span>
+                ) : (
+                  <span className="t-num" style={{ textAlign: "right" }}>
+                    {i.original_cents != null && <s className="t-muted" style={{ display: "block", fontSize: 13 }}>{euros(i.original_cents)}</s>}
+                    <b>{euros(i.total_cents)}</b>
+                  </span>
+                )}
+              </div>
+              {pricing && i.original_cents != null && <div className="t-muted" style={{ fontSize: 13 }}>Prix demandé au départ : {euros(i.original_cents)}</div>}
               <div className="t-sub">{WHEN[i.timing]} · {fshort(i.date)}{i.time ? ` à ${hh(i.time)}` : ""}</div>
               {i.instructions && <div className="up-instr pre"><Icon name="note" size={15} />{i.instructions}</div>}
             </div>
           </div>
         ))}
+        {pricing && (
+          <>
+            <div className="row gap-s price-total"><span className="grow">Nouveau total</span><b className="t-num">{newTotal == null ? "—" : euros(newTotal)}</b></div>
+            {newTotal == null && <div className="t-muted" style={{ fontSize: 13, color: "var(--danger)" }}>Écris un prix valide, par exemple 25 ou 25,50.</div>}
+            <div className="row gap-s" style={{ marginTop: 12 }}>
+              <Button variant="primary" icon="check" disabled={newTotal == null} onClick={savePrices}>Enregistrer les prix</Button>
+              <Button variant="ghost" onClick={() => setPricing(null)}>Annuler</Button>
+            </div>
+          </>
+        )}
       </section>
 
       <section className="card">

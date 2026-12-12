@@ -349,9 +349,13 @@ function Payment({ shop, pay, onNew, onSent, api, shopId }: { shop: PublicShop; 
               <div key={k} className="pay-line">
                 <span className="shop-item-ic sm"><Icon name={upsellIcon(i.icon)} size={18} /></span>
                 <span className="grow"><b>{i.name}{i.qty > 1 ? ` × ${i.qty}` : ""}</b><small>{fshort(i.date)}{i.time ? ` à ${i.time.replace(":", " h ")}` : ""}</small></span>
-                <b className="t-num">{euros(i.total_cents)}</b>
+                <span className="t-num" style={{ textAlign: "right" }}>
+                  {i.original_cents != null && <s className="t-muted" style={{ display: "block", fontSize: 13 }}>{euros(i.original_cents)}</s>}
+                  <b>{euros(i.total_cents)}</b>
+                </span>
               </div>
             ))}
+            {o.items.some((i) => i.original_cents != null) && <div className="t-muted" style={{ fontSize: 13, margin: "6px 0 0" }}>Prix mis à jour par notre équipe.</div>}
             <div className="pay-line total"><span className="grow">Total</span><b className="t-num">{euros(o.total_cents)}</b></div>
           </div>
         </section>
